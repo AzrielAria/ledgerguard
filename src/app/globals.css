@@ -15,6 +15,9 @@
   --status-warn: #f59e0b;
   --status-danger: #f43f5e;
   --status-danger-soft: rgba(244, 63, 94, 0.12);
+
+  --ease-fintech: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
 }
 
 @theme inline {
@@ -49,8 +52,8 @@ html {
 body {
   background-color: var(--bg-canvas);
   background-image: radial-gradient(
-    ellipse 70% 45% at 50% -10%,
-    rgba(16, 185, 129, 0.09),
+    ellipse 65% 42% at 50% -12%,
+    rgba(16, 185, 129, 0.08),
     transparent 65%
   );
   color: var(--text-primary);
@@ -74,8 +77,8 @@ body {
 
 .fintech-kicker {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.14em;
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--accent-emerald);
 }
@@ -87,4 +90,22 @@ body {
 .touch-target {
   min-height: 44px;
   min-width: 44px;
+}
+
+.fintech-cta {
+  transition:
+    background-color var(--dur-fast) var(--ease-fintech),
+    border-color var(--dur-fast) var(--ease-fintech),
+    color var(--dur-fast) var(--ease-fintech),
+    transform var(--dur-fast) var(--ease-fintech);
+}
+
+.fintech-cta:active {
+  transform: translateY(1px);
+}
+
+@media (max-width: 1023px) {
+  .has-bottom-bar {
+    padding-bottom: 5.25rem;
+  }
 }

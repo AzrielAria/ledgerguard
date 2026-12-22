@@ -46,6 +46,9 @@ export function LedgerStudioClient() {
   const [activeTab, setActiveTab] = useState<
     "journal" | "webhooks" | "idempotency" | "verifier"
   >("journal");
+  const [mobileSection, setMobileSection] = useState<
+    "chaos" | "transfer" | "audit"
+  >("chaos");
 
   const [chaosBusy, setChaosBusy] = useState(false);
   const [chaosReport, setChaosReport] = useState<{
@@ -163,6 +166,7 @@ export function LedgerStudioClient() {
         detail: `Fired 5 simultaneous POST /api/v1/transfers requests → ${created} COMMITTED ($150.00), ${replayed} IDEMPOTENTLY REPLAYED, ${uniqueTxIds.size} unique journal tx created, $0.00 double-charged.`,
       });
       setActiveTab("idempotency");
+      setMobileSection("audit");
       reloadLedger();
     } catch (err) {
       setChaosReport({
@@ -207,6 +211,7 @@ export function LedgerStudioClient() {
           "Ledger committed atomically ($75.00), partner endpoint failed 3 attempts (backoff 1s → 4s → 16s). Click 'Replay from DLQ' below to recover safely.",
       });
       setActiveTab("webhooks");
+      setMobileSection("audit");
       reloadLedger();
     } catch (err) {
       setChaosReport({
@@ -230,6 +235,7 @@ export function LedgerStudioClient() {
     setVerifyPayload(tampered);
     setVerifyHeader(target.signatureHeader);
     setActiveTab("verifier");
+    setMobileSection("audit");
     setVerifying(true);
 
     try {
@@ -409,7 +415,7 @@ export function LedgerStudioClient() {
   }
 
   return (
-    <div className="min-h-screen bg-vault text-ink">
+    <div className="has-bottom-bar min-h-screen bg-vault text-ink">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b fintech-border bg-vault/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -444,7 +450,10 @@ export function LedgerStudioClient() {
         {/* CHAOS SIMULATOR CONTROL STRIP */}
         <section
           aria-labelledby="chaos-heading"
-          className="rounded-lg border fintech-border bg-panel p-5 sm:p-6"
+          className={cn(
+            "rounded-lg border fintech-border bg-panel p-5 sm:p-6",
+            mobileSection === "chaos" ? "block" : "hidden lg:block"
+          )}
         >
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -533,7 +542,10 @@ export function LedgerStudioClient() {
         </section>
 
         {/* ACCOUNT BALANCES BENTO */}
-        <section aria-label="Ledger account balances">
+        <section
+          aria-label="Ledger account balances"
+          className={cn(mobileSection === "chaos" ? "block" : "hidden lg:block")}
+        >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {snapshot.accounts.map((account) => (
               <article
@@ -565,7 +577,10 @@ export function LedgerStudioClient() {
           {/* Left: Manual Transfer Form */}
           <section
             aria-labelledby="transfer-form-heading"
-            className="rounded-lg border fintech-border bg-panel p-6 lg:col-span-4"
+            className={cn(
+              "rounded-lg border fintech-border bg-panel p-6 lg:col-span-4",
+              mobileSection === "transfer" ? "block" : "hidden lg:block"
+            )}
           >
             <div className="mb-5 border-b fintech-border pb-3">
               <p className="fintech-kicker">Atomic Settlement</p>
@@ -740,7 +755,10 @@ export function LedgerStudioClient() {
           {/* Right: Tabbed Audit Tables */}
           <section
             aria-label="Audit inspection panels"
-            className="space-y-4 lg:col-span-8"
+            className={cn(
+              "space-y-4 lg:col-span-8",
+              mobileSection === "audit" ? "block" : "hidden lg:block"
+            )}
           >
             <div className="grid grid-cols-2 overflow-hidden rounded-lg border fintech-border bg-panel sm:grid-cols-4">
               {(
@@ -1039,6 +1057,41 @@ export function LedgerStudioClient() {
           </section>
         </div>
       </main>
+
+      {/* Mobile-First Thumb-Zone Bottom Navigation Bar */}
+      <nav
+        aria-label="Studio mobile sections"
+        className="fixed inset-x-0 bottom-0 z-40 border-t fintech-border bg-panel/95 backdrop-blur-md lg:hidden"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-3">
+          {(
+            [
+              { id: "chaos", label: "Chaos Lab", icon: Zap },
+              { id: "transfer", label: "Transfer", icon: Send },
+              { id: "audit", label: "Audit", icon: ShieldCheck },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => {
+            const active = mobileSection === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setMobileSection(id)}
+                aria-pressed={active}
+                className={cn(
+                  "fintech-cta touch-target flex flex-col items-center justify-center gap-1 border-t-2 px-2 py-2.5 font-mono text-[10px] uppercase tracking-[0.08em]",
+                  active
+                    ? "border-signal bg-elevated text-signal"
+                    : "border-transparent text-ink-muted"
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

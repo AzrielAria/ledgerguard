@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+:root {
+  /* Official Minimalist Editorial Palette */
+  --ivory: #f7f2e9;
+  --ivory-surface: #efe8da;
+  --ivory-elevated: #fbf8f2;
+  --warm-ink: #1e1714;
+  --warm-ink-muted: #5c4f47;
+  --crimson: #8e1b2c;
+  --crimson-hover: #731422;
+  --camel: #c19a6b;
+  --camel-hairline: rgba(193, 154, 107, 0.42);
+  --ink-hairline: rgba(30, 23, 20, 0.14);
+}
+
+@theme inline {
+  --color-background: var(--ivory);
+  --color-foreground: var(--warm-ink);
+  --color-ivory: var(--ivory);
+  --color-ivory-surface: var(--ivory-surface);
+  --color-ivory-elevated: var(--ivory-elevated);
+  --color-ink: var(--warm-ink);
+  --color-ink-muted: var(--warm-ink-muted);
+  --color-crimson: var(--crimson);
+  --color-crimson-hover: var(--crimson-hover);
+  --color-camel: var(--camel);
+
+  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  background-color: var(--ivory);
+  color: var(--warm-ink);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--ivory);
+  color: var(--warm-ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+::selection {
+  background-color: rgba(142, 27, 44, 0.16);
+  color: var(--warm-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--crimson);
+  outline-offset: 2px;
+}
+
+/* Editorial hairlines and typographic rhythm */
+.editorial-rule {
+  border-color: var(--camel-hairline);
+}
+
+.editorial-ink-rule {
+  border-color: var(--ink-hairline);
+}
+
+.editorial-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--crimson);
+}
+
+/* Minimum 44x44px mobile touch targets helper */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Print-friendly dossier output */
+@media print {
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

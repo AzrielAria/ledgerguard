@@ -4,17 +4,17 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  KeyRound,
+  ChevronDown,
   Loader2,
+  Play,
   RefreshCw,
-  Scale,
   Send,
-  ShieldAlert,
   ShieldCheck,
-  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { LanguageToggle } from "@/components/common/language-toggle";
+import { useT } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 import type {
   TransferResult,
@@ -37,26 +37,39 @@ function makeIdempotencyKey(prefix: string): string {
   return `idem_${prefix}_${Date.now()}_${rand}`;
 }
 
+type ScenarioId = "duplicate" | "webhook_fail" | "tamper";
+
+interface LogEntry {
+  id: string;
+  timestamp: string;
+  tone: "ok" | "warn";
+  title: string;
+  summary: string;
+  requestId: string;
+  details: string;
+}
+
 export function LedgerStudioClient() {
+  const t = useT();
+
   const [snapshot, setSnapshot] = useState<LedgerSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
+  const [selectedScenario, setSelectedScenario] =
+    useState<ScenarioId>("duplicate");
+  const [scenarioBusy, setScenarioBusy] = useState(false);
+  const [eventLog, setEventLog] = useState<LogEntry[]>([]);
+
   const [activeTab, setActiveTab] = useState<
     "journal" | "webhooks" | "idempotency" | "verifier"
   >("journal");
   const [mobileSection, setMobileSection] = useState<
-    "chaos" | "transfer" | "audit"
-  >("chaos");
+    "lab" | "transfer" | "audit"
+  >("lab");
 
-  const [chaosBusy, setChaosBusy] = useState(false);
-  const [chaosReport, setChaosReport] = useState<{
-    tone: "success" | "alert";
-    title: string;
-    detail: string;
-  } | null>(null);
-
+  // Transfer form state
   const [sourceAccountId, setSourceAccountId] = useState("acct-treasury-1000");
   const [destinationAccountId, setDestinationAccountId] =
     useState("acct-escrow-2000");
@@ -76,6 +89,7 @@ export function LedgerStudioClient() {
 
   const [replayingId, setReplayingId] = useState<string | null>(null);
 
+  // Signature verifier state
   const [verifyPayload, setVerifyPayload] = useState("");
   const [verifyHeader, setVerifyHeader] = useState("");
   const [verifyVerdict, setVerifyVerdict] = useState<{
@@ -85,7 +99,20 @@ export function LedgerStudioClient() {
   const [verifying, setVerifying] = useState(false);
 
   const reloadLedger = useCallback(() => {
-    setRefreshTick((t) => t + 1);
+    setRefreshTick((tick) => tick + 1);
+  }, []);
+
+  const appendLog = useCallback((entry: Omit<LogEntry, "id" | "timestamp">) => {
+    const now = new Date();
+    const timestamp = now.toTimeString().slice(0, 8);
+    setEventLog((prev) => [
+      {
+        ...entry,
+        id: `${now.getTime()}-${prev.length}`,
+        timestamp,
+      },
+      ...prev.slice(0, 9),
+    ]);
   }, []);
 
   useEffect(() => {
@@ -95,7 +122,7 @@ export function LedgerStudioClient() {
       try {
         const res = await fetch("/api/v1/ledger", { cache: "no-store" });
         if (!res.ok) {
-          throw new Error(`Failed to fetch ledger state (HTTP ${res.status}).`);
+          throw new Error(`HTTP ${res.status}`);
         }
         const json = (await res.json()) as { data: LedgerSnapshot };
         if (cancelled) return;
@@ -109,9 +136,7 @@ export function LedgerStudioClient() {
         }
       } catch (err) {
         if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : "Failed to load ledger."
-          );
+          setLoadError(err instanceof Error ? err.message : "Network error");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -124,142 +149,131 @@ export function LedgerStudioClient() {
     };
   }, [refreshTick]);
 
-  async function handleDoubleClickAttack() {
-    setChaosBusy(true);
-    setChaosReport(null);
-    const sharedKey = makeIdempotencyKey("race5x");
-    const payload = {
-      sourceAccountId: "acct-treasury-1000",
-      destinationAccountId: "acct-payout-3000",
-      amountMinor: 15_000,
-      description: "Chaos Test: 5x Concurrent Double-Click Payout",
-      webhookMode: "healthy" as const,
-    };
-
+  async function handleRunScenario() {
+    setScenarioBusy(true);
     try {
-      const responses = await Promise.all(
-        Array.from({ length: 5 }).map(() =>
-          fetch("/api/v1/transfers", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Idempotency-Key": sharedKey,
-            },
-            body: JSON.stringify(payload),
-          }).then(async (res) => ({
-            httpStatus: res.status,
-            idemStatus: res.headers.get("Idempotency-Status") ?? "unknown",
-            body: (await res.json()) as { data?: TransferResult },
-          }))
-        )
-      );
+      if (selectedScenario === "duplicate") {
+        const sharedKey = makeIdempotencyKey("race5x");
+        const payload = {
+          sourceAccountId: "acct-treasury-1000",
+          destinationAccountId: "acct-payout-3000",
+          amountMinor: 15_000,
+          description: "Duplicate request test payout",
+          webhookMode: "healthy" as const,
+        };
 
-      const created = responses.filter((r) => r.idemStatus === "created").length;
-      const replayed = responses.length - created;
-      const uniqueTxIds = new Set(
-        responses.map((r) => r.body.data?.transaction.id).filter(Boolean)
-      );
+        const responses = await Promise.all(
+          Array.from({ length: 5 }).map(() =>
+            fetch("/api/v1/transfers", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Idempotency-Key": sharedKey,
+              },
+              body: JSON.stringify(payload),
+            }).then(async (res) => ({
+              httpStatus: res.status,
+              idemStatus: res.headers.get("Idempotency-Status") ?? "unknown",
+              body: (await res.json()) as { data?: TransferResult },
+            }))
+          )
+        );
 
-      setChaosReport({
-        tone: "success",
-        title: `5x Concurrent Race Neutralized (Key: ${sharedKey})`,
-        detail: `Fired 5 simultaneous POST /api/v1/transfers requests → ${created} COMMITTED ($150.00), ${replayed} IDEMPOTENTLY REPLAYED, ${uniqueTxIds.size} unique journal tx created, $0.00 double-charged.`,
-      });
-      setActiveTab("idempotency");
-      setMobileSection("audit");
-      reloadLedger();
-    } catch (err) {
-      setChaosReport({
-        tone: "alert",
-        title: "Chaos simulation failed",
-        detail: err instanceof Error ? err.message : "Request error.",
-      });
-    } finally {
-      setChaosBusy(false);
-    }
-  }
+        const created = responses.filter(
+          (r) => r.idemStatus === "created"
+        ).length;
+        const replayed = responses.length - created;
+        const uniqueTxIds = new Set(
+          responses.map((r) => r.body.data?.transaction.id).filter(Boolean)
+        );
 
-  async function handleWebhookStorm() {
-    setChaosBusy(true);
-    setChaosReport(null);
-    const key = makeIdempotencyKey("dlq500");
-    try {
-      const res = await fetch("/api/v1/transfers", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Idempotency-Key": key,
-        },
-        body: JSON.stringify({
-          sourceAccountId: "acct-escrow-2000",
-          destinationAccountId: "acct-revenue-4000",
-          amountMinor: 7_500,
-          description: "Chaos Test: Upstream HTTP 500 Webhook Outage",
-          webhookMode: "flaky_500",
-        }),
-      });
-
-      const json = (await res.json()) as { data?: TransferResult };
-      if (!res.ok || !json.data) {
-        throw new Error("Transfer failed during webhook storm simulation.");
-      }
-
-      setChaosReport({
-        tone: "alert",
-        title: `Event ${json.data.webhookEvent.id} Promoted to Dead-Letter Queue`,
-        detail:
-          "Ledger committed atomically ($75.00), partner endpoint failed 3 attempts (backoff 1s → 4s → 16s). Click 'Replay from DLQ' below to recover safely.",
-      });
-      setActiveTab("webhooks");
-      setMobileSection("audit");
-      reloadLedger();
-    } catch (err) {
-      setChaosReport({
-        tone: "alert",
-        title: "Webhook storm simulation error",
-        detail: err instanceof Error ? err.message : "Unknown error.",
-      });
-    } finally {
-      setChaosBusy(false);
-    }
-  }
-
-  async function handleTamperDemo() {
-    const target = snapshot?.webhookEvents[0];
-    if (!target) return;
-
-    const tampered = target.payloadJson.replace(
-      /"amountMinor":(\d+)/,
-      '"amountMinor":9999999'
-    );
-    setVerifyPayload(tampered);
-    setVerifyHeader(target.signatureHeader);
-    setActiveTab("verifier");
-    setMobileSection("audit");
-    setVerifying(true);
-
-    try {
-      const res = await fetch("/api/v1/webhooks/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          payload: tampered,
-          signatureHeader: target.signatureHeader,
-        }),
-      });
-      const json = (await res.json()) as {
-        data?: { valid: boolean; reason: string };
-      };
-      if (json.data) {
-        setVerifyVerdict(json.data);
-        setChaosReport({
-          tone: "alert",
-          title: "HMAC-SHA256 Rejected Tampered Webhook Payload",
-          detail: `Mutated amountMinor → 9999999 without re-signing. Constant-time verifier verdict: ${json.data.reason}`,
+        appendLog({
+          tone: "ok",
+          title: t("rATitle"),
+          summary: t("rA", {
+            c: created,
+            r: replayed,
+            u: uniqueTxIds.size,
+          }),
+          requestId: sharedKey,
+          details: `POST /api/v1/transfers × 5 · HTTP statuses: ${responses
+            .map((r) => r.httpStatus)
+            .join(", ")}`,
         });
+        setActiveTab("idempotency");
+        reloadLedger();
+      } else if (selectedScenario === "webhook_fail") {
+        const key = makeIdempotencyKey("dlq500");
+        const res = await fetch("/api/v1/transfers", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": key,
+          },
+          body: JSON.stringify({
+            sourceAccountId: "acct-escrow-2000",
+            destinationAccountId: "acct-revenue-4000",
+            amountMinor: 7_500,
+            description: "Webhook outage test payout",
+            webhookMode: "flaky_500",
+          }),
+        });
+
+        const json = (await res.json()) as { data?: TransferResult };
+        if (!res.ok || !json.data) throw new Error(t("errScenario"));
+
+        appendLog({
+          tone: "warn",
+          title: t("rBTitle"),
+          summary: t("rB", { id: json.data.webhookEvent.id }),
+          requestId: key,
+          details: `Event ${json.data.webhookEvent.id} · 3 failed attempts (1s, 4s, 16s backoff) · Status: dead_letter`,
+        });
+        setActiveTab("webhooks");
+        reloadLedger();
+      } else {
+        const target = snapshot?.webhookEvents[0];
+        if (!target) return;
+        const tampered = target.payloadJson.replace(
+          /"amountMinor":(\d+)/,
+          '"amountMinor":9999999'
+        );
+        setVerifyPayload(tampered);
+        setVerifyHeader(target.signatureHeader);
+        setActiveTab("verifier");
+
+        const res = await fetch("/api/v1/webhooks/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            payload: tampered,
+            signatureHeader: target.signatureHeader,
+          }),
+        });
+        const json = (await res.json()) as {
+          data?: { valid: boolean; reason: string };
+        };
+        if (json.data) {
+          setVerifyVerdict(json.data);
+          appendLog({
+            tone: "warn",
+            title: t("rCTitle"),
+            summary: t("rC", { reason: json.data.reason }),
+            requestId: target.id,
+            details: `Modified amountMinor -> 9999999 · Verified with crypto.timingSafeEqual -> valid=${String(json.data.valid)}`,
+          });
+        }
       }
+    } catch (err) {
+      appendLog({
+        tone: "warn",
+        title: t("errScenario"),
+        summary: err instanceof Error ? err.message : t("errScenario"),
+        requestId: "—",
+        details: "Request failed before completing.",
+      });
     } finally {
-      setVerifying(false);
+      setScenarioBusy(false);
     }
   }
 
@@ -269,10 +283,7 @@ export function LedgerStudioClient() {
 
     const parsedDollars = Number.parseFloat(amountUsd);
     if (!Number.isFinite(parsedDollars) || parsedDollars < 1) {
-      setTransferBanner({
-        tone: "error",
-        message: "Enter a valid amount of at least $1.00.",
-      });
+      setTransferBanner({ tone: "error", message: t("errAmount") });
       return;
     }
 
@@ -303,22 +314,35 @@ export function LedgerStudioClient() {
 
       if (!res.ok || !json.data) {
         throw new Error(
-          json.error?.message ?? `Transfer rejected (HTTP ${res.status}).`
+          json.error?.message ?? t("errTransfer", { s: res.status })
         );
       }
 
-      setTransferBanner({
-        tone: "success",
-        message:
-          idemHeader === "created"
-            ? `Committed ${json.data.transaction.referenceCode} (${formatUsd(amountMinor)}) · Webhook: ${json.data.webhookEvent.status}.`
-            : `Idempotent Replay (${idemHeader}): returned original ${json.data.transaction.referenceCode} without double-charging.`,
+      const isCreated = idemHeader === "created";
+      const msg = isCreated
+        ? t("rTransferNew", {
+            ref: json.data.transaction.referenceCode,
+            amount: formatUsd(amountMinor),
+            status: json.data.webhookEvent.status,
+          })
+        : t("rTransferReplay", {
+            kind: idemHeader,
+            ref: json.data.transaction.referenceCode,
+          });
+
+      setTransferBanner({ tone: "success", message: msg });
+      appendLog({
+        tone: "ok",
+        title: isCreated ? t("rTransferTitle") : t("rTransferReplayTitle"),
+        summary: msg,
+        requestId: idempotencyKey.trim(),
+        details: `Reference ${json.data.transaction.referenceCode} · Idempotency-Status: ${idemHeader}`,
       });
       reloadLedger();
     } catch (err) {
       setTransferBanner({
         tone: "error",
-        message: err instanceof Error ? err.message : "Transfer failed.",
+        message: err instanceof Error ? err.message : t("errScenario"),
       });
     } finally {
       setSubmitting(false);
@@ -332,11 +356,12 @@ export function LedgerStudioClient() {
         method: "POST",
       });
       if (res.ok) {
-        setChaosReport({
-          tone: "success",
-          title: `Replayed ${eventId} from Dead-Letter Queue`,
-          detail:
-            "Re-signed payload with a fresh UNIX timestamp HMAC-SHA256 header and delivered HTTP 200 OK.",
+        appendLog({
+          tone: "ok",
+          title: t("rReplayTitle"),
+          summary: t("rReplay", { id: eventId }),
+          requestId: eventId,
+          details: `POST /api/v1/webhooks/events/${eventId}/replay · Re-signed HMAC timestamp · HTTP 200`,
         });
         reloadLedger();
       }
@@ -371,21 +396,41 @@ export function LedgerStudioClient() {
     setVerifyHeader(evt.signatureHeader);
     setVerifyVerdict(null);
     setActiveTab("verifier");
+    setMobileSection("audit");
   }
+
+  function webhookStatusLabel(status: WebhookEvent["status"]): string {
+    if (status === "delivered") return t("statusDelivered");
+    if (status === "dead_letter") return t("statusDead");
+    if (status === "retrying") return t("statusRetrying");
+    return t("statusPending");
+  }
+
+  const scenarioOptions: Array<{
+    id: ScenarioId;
+    title: string;
+    desc: string;
+    impact: string;
+  }> = [
+    { id: "duplicate", title: t("scA"), desc: t("scAD"), impact: t("scAI") },
+    { id: "webhook_fail", title: t("scB"), desc: t("scBD"), impact: t("scBI") },
+    { id: "tamper", title: t("scC"), desc: t("scCD"), impact: t("scCI") },
+  ];
+
+  const activeScenario =
+    scenarioOptions.find((s) => s.id === selectedScenario) ?? scenarioOptions[0];
 
   if (loading) {
     return (
       <div className="min-h-screen bg-vault px-4 py-12 sm:px-8">
-        <div className="mx-auto max-w-7xl space-y-6" aria-busy="true">
-          <div className="h-10 w-64 animate-pulse rounded bg-panel" />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-32 animate-pulse rounded-lg border fintech-border bg-panel"
-              />
-            ))}
-          </div>
+        <div
+          className="mx-auto max-w-6xl space-y-6"
+          aria-busy="true"
+          aria-label={t("loading")}
+        >
+          <div className="h-9 w-56 animate-pulse rounded bg-elevated" />
+          <div className="h-44 animate-pulse rounded-xl border fintech-border bg-panel" />
+          <div className="h-64 animate-pulse rounded-xl border fintech-border bg-panel" />
         </div>
       </div>
     );
@@ -394,20 +439,21 @@ export function LedgerStudioClient() {
   if (loadError || !snapshot) {
     return (
       <div className="min-h-screen bg-vault px-4 py-12 sm:px-8">
-        <div className="mx-auto max-w-3xl rounded-lg border border-danger/40 bg-panel p-6">
-          <p className="font-mono text-xs uppercase text-danger">System Error</p>
-          <p className="mt-2 text-sm text-ink-muted">
-            {loadError ?? "Ledger state unavailable."}
-          </p>
+        <div
+          role="alert"
+          className="mx-auto max-w-xl rounded-xl border border-danger/35 bg-panel p-6"
+        >
+          <h1 className="text-lg font-semibold text-ink">{t("errTitle")}</h1>
+          <p className="mt-1.5 text-sm text-ink-muted">{loadError}</p>
           <button
             type="button"
             onClick={() => {
               setLoading(true);
               reloadLedger();
             }}
-            className="touch-target mt-4 rounded-md bg-signal px-4 py-2 font-mono text-xs font-semibold uppercase text-vault"
+            className="fintech-cta touch-target mt-4 rounded-md bg-signal px-4 py-2 text-sm font-medium text-white hover:bg-signal-hover"
           >
-            Retry
+            {t("retry")}
           </button>
         </div>
       </div>
@@ -416,199 +462,297 @@ export function LedgerStudioClient() {
 
   return (
     <div className="has-bottom-bar min-h-screen bg-vault text-ink">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b fintech-border bg-vault/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+      {/* Operations Console Top Bar */}
+      <header className="sticky top-0 z-30 border-b fintech-border bg-panel/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          <div className="flex items-center gap-2.5 text-sm">
             <Link
               href="/"
-              className="touch-target inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
+              className="touch-target inline-flex items-center gap-1.5 font-semibold text-ink hover:text-signal"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span className="font-mono text-lg font-semibold text-ink">
-                LEDGERGUARD
-              </span>
+              <span>{t("brand")}</span>
             </Link>
-            <span className="hidden border-l fintech-border pl-3 font-mono text-[11px] uppercase tracking-[0.14em] text-signal sm:inline">
-              Interactive Chaos Studio
-            </span>
+            <span className="hidden text-ink-muted sm:inline">/</span>
+            <span className="hidden text-ink-muted sm:inline">{t("crumb")}</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-            <span className="tabular-money inline-flex items-center gap-1.5 rounded-full border border-emerald/35 bg-emerald-soft px-3 py-1.5 text-emerald">
-              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="hidden text-ink-muted md:inline">{t("env")}</span>
+            <span
+              className={cn(
+                "tabular-money inline-flex items-center gap-1.5 font-medium",
+                snapshot.invariants.isBalanced ? "text-emerald" : "text-danger"
+              )}
+            >
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  snapshot.invariants.isBalanced ? "bg-emerald" : "bg-danger"
+                )}
+              />
               <span>
-                Σ Journal = {formatUsd(snapshot.invariants.ledgerZeroSumDelta)} (
-                {snapshot.invariants.isBalanced ? "BALANCED" : "ERROR"})
+                {snapshot.invariants.isBalanced
+                  ? `${t("balanced")} (${formatUsd(snapshot.invariants.ledgerZeroSumDelta)})`
+                  : t("unbalanced")}
               </span>
             </span>
+            <LanguageToggle />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
-        {/* CHAOS SIMULATOR CONTROL STRIP */}
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-8">
+        {/* Page heading */}
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+            {t("labTitle")}
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
+            {t("labBody")}
+          </p>
+        </div>
+
+        {/* Summary Row (scannable numbers, no badge clutter) */}
         <section
-          aria-labelledby="chaos-heading"
+          aria-label="Summary metrics"
+          className="grid grid-cols-3 gap-4 rounded-xl border fintech-border bg-panel p-4 sm:p-5"
+        >
+          <div>
+            <p className="text-xs text-ink-muted">{t("sumBlocked")}</p>
+            <p className="tabular-money mt-1 font-mono text-xl font-semibold text-ink sm:text-2xl">
+              {snapshot.invariants.preventedDuplicateCharges}
+            </p>
+          </div>
+          <div className="border-l fintech-border pl-4">
+            <p className="text-xs text-ink-muted">{t("sumDlq")}</p>
+            <p
+              className={cn(
+                "tabular-money mt-1 font-mono text-xl font-semibold sm:text-2xl",
+                snapshot.invariants.deadLetterCount > 0
+                  ? "text-warn"
+                  : "text-ink"
+              )}
+            >
+              {snapshot.invariants.deadLetterCount}
+            </p>
+          </div>
+          <div className="border-l fintech-border pl-4">
+            <p className="text-xs text-ink-muted">{t("sumDelivered")}</p>
+            <p className="tabular-money mt-1 font-mono text-xl font-semibold text-emerald sm:text-2xl">
+              {snapshot.invariants.deliveredWebhookCount}
+            </p>
+          </div>
+        </section>
+
+        {/* Scenario Runner + Event Log */}
+        <section
+          aria-labelledby="runner-heading"
           className={cn(
-            "rounded-lg border fintech-border bg-panel p-5 sm:p-6",
-            mobileSection === "chaos" ? "block" : "hidden lg:block"
+            "grid gap-6 lg:grid-cols-12",
+            mobileSection === "lab" ? "grid" : "hidden lg:grid"
           )}
         >
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="fintech-kicker">Interactive Reliability Lab</p>
-              <h1
-                id="chaos-heading"
-                className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
+          {/* Single Scenario Runner Panel */}
+          <div className="rounded-xl border fintech-border bg-panel p-5 sm:p-6 lg:col-span-7">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2
+                id="runner-heading"
+                className="text-base font-semibold text-ink"
               >
-                1-Click Chaos &amp; Concurrency Simulator
-              </h1>
+                {t("runnerTitle")}
+              </h2>
+              <span className="text-xs text-ink-muted">{t("safeNote")}</span>
             </div>
-            <div className="tabular-money flex flex-wrap gap-4 font-mono text-xs text-ink-muted">
-              <span>
-                Blocked Duplicates:{" "}
-                <strong className="text-emerald">
-                  {snapshot.invariants.preventedDuplicateCharges}
-                </strong>
-              </span>
-              <span>
-                DLQ Pending:{" "}
-                <strong className="text-warn">
-                  {snapshot.invariants.deadLetterCount}
-                </strong>
-              </span>
-              <span>
-                Delivered:{" "}
-                <strong className="text-signal">
-                  {snapshot.invariants.deliveredWebhookCount}
-                </strong>
-              </span>
+
+            <fieldset className="space-y-2.5">
+              <legend className="sr-only">{t("runnerLabel")}</legend>
+              {scenarioOptions.map((option) => {
+                const checked = selectedScenario === option.id;
+                return (
+                  <label
+                    key={option.id}
+                    className={cn(
+                      "flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors",
+                      checked
+                        ? "border-signal bg-elevated/60"
+                        : "fintech-border hover:bg-elevated/30"
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="reliability-scenario"
+                      value={option.id}
+                      checked={checked}
+                      onChange={() => setSelectedScenario(option.id)}
+                      className="mt-1 h-4 w-4 accent-signal"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-ink">
+                        {option.title}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-ink-muted">
+                        {option.desc}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t fintech-border pt-4">
+              <p className="text-xs text-ink-muted">{activeScenario.impact}</p>
+              <button
+                type="button"
+                disabled={
+                  scenarioBusy ||
+                  (selectedScenario === "tamper" &&
+                    snapshot.webhookEvents.length === 0)
+                }
+                onClick={handleRunScenario}
+                className="fintech-cta touch-target inline-flex items-center gap-2 rounded-md bg-signal px-5 py-2.5 text-sm font-medium text-white hover:bg-signal-hover disabled:opacity-55"
+              >
+                {scenarioBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Play className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{scenarioBusy ? t("running") : t("run")}</span>
+              </button>
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-3">
-            <button
-              type="button"
-              disabled={chaosBusy}
-              onClick={handleDoubleClickAttack}
-              className="touch-target flex items-center justify-center gap-2 rounded-md bg-signal px-4 py-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-vault transition-colors hover:bg-signal-hover disabled:opacity-55"
-            >
-              {chaosBusy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Zap className="h-4 w-4" aria-hidden="true" />
-              )}
-              <span>Fire 5x Double-Click Attack</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={chaosBusy}
-              onClick={handleWebhookStorm}
-              className="touch-target flex items-center justify-center gap-2 rounded-md border border-warn/40 bg-elevated px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-warn transition-colors hover:border-warn disabled:opacity-55"
-            >
-              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-              <span>Trigger Webhook 500 → DLQ</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={chaosBusy || snapshot.webhookEvents.length === 0}
-              onClick={handleTamperDemo}
-              className="touch-target flex items-center justify-center gap-2 rounded-md border border-danger/40 bg-elevated px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-danger transition-colors hover:border-danger disabled:opacity-55"
-            >
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
-              <span>Test 1-Byte HMAC Tamper</span>
-            </button>
-          </div>
-
-          {chaosReport ? (
-            <div
-              role="status"
-              className={cn(
-                "mt-4 rounded-md border-l-4 bg-elevated p-4 text-sm",
-                chaosReport.tone === "success"
-                  ? "border-emerald"
-                  : "border-danger"
-              )}
-            >
-              <p className="font-semibold text-ink">{chaosReport.title}</p>
-              <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                {chaosReport.detail}
+          {/* Result Event Log Panel */}
+          <div className="rounded-xl border fintech-border bg-panel p-5 sm:p-6 lg:col-span-5">
+            <h2 className="text-base font-semibold text-ink">
+              {t("resultTitle")}
+            </h2>
+            {eventLog.length === 0 ? (
+              <p className="mt-3 rounded-lg border border-dashed fintech-border bg-elevated/40 p-4 text-xs leading-relaxed text-ink-muted">
+                {t("resultEmpty")}
               </p>
-            </div>
-          ) : null}
-        </section>
-
-        {/* ACCOUNT BALANCES BENTO */}
-        <section
-          aria-label="Ledger account balances"
-          className={cn(mobileSection === "chaos" ? "block" : "hidden lg:block")}
-        >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {snapshot.accounts.map((account) => (
-              <article
-                key={account.id}
-                className="rounded-lg border fintech-border bg-panel p-5"
+            ) : (
+              <ol
+                aria-live="polite"
+                className="mt-3 space-y-2.5 max-h-[280px] overflow-y-auto pr-1"
               >
-                <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.1em] text-ink-muted">
-                  <span>{account.code}</span>
-                  <span className="rounded bg-emerald-soft px-2 py-0.5 text-[10px] text-emerald">
-                    {account.accountType}
-                  </span>
-                </div>
-                <h2 className="mt-2.5 text-base font-medium text-ink">
-                  {account.name}
-                </h2>
-                <p className="tabular-money mt-3 font-mono text-2xl font-semibold tracking-tight text-ink">
-                  {formatUsd(account.balanceMinor)}
-                </p>
-                <p className="tabular-money mt-1 font-mono text-[10px] text-ink-muted">
-                  {account.balanceMinor.toLocaleString()} minor units (cents)
-                </p>
-              </article>
-            ))}
+                {eventLog.map((item) => (
+                  <li
+                    key={item.id}
+                    className="rounded-lg border fintech-border bg-vault/60 p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          "font-medium",
+                          item.tone === "ok" ? "text-emerald" : "text-warn"
+                        )}
+                      >
+                        {item.title}
+                      </span>
+                      <span className="font-mono text-[11px] text-ink-muted">
+                        {item.timestamp}
+                      </span>
+                    </div>
+                    <p className="mt-1 leading-relaxed text-ink">
+                      {item.summary}
+                    </p>
+                    <details className="mt-2">
+                      <summary className="cursor-pointer font-mono text-[11px] text-ink-muted hover:text-ink">
+                        {t("resultDetails")} · {item.requestId}
+                      </summary>
+                      <p className="mt-1 rounded bg-elevated p-2 font-mono text-[11px] text-ink-muted">
+                        {item.details}
+                      </p>
+                    </details>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         </section>
 
-        {/* SPLIT PANE: MANUAL TRANSFER FORM + AUDIT LEDGER TABS */}
+        {/* Compact Account Balances Table (secondary to audit data) */}
+        <section
+          aria-labelledby="accounts-heading"
+          className={cn(
+            "overflow-hidden rounded-xl border fintech-border bg-panel",
+            mobileSection === "lab" ? "block" : "hidden lg:block"
+          )}
+        >
+          <div className="border-b fintech-border px-5 py-3">
+            <h2 id="accounts-heading" className="text-sm font-semibold text-ink">
+              {t("acctTitle")}
+            </h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b fintech-border bg-elevated/50 text-xs text-ink-muted">
+                <tr>
+                  <th className="px-5 py-2.5 font-medium">{t("acctName")}</th>
+                  <th className="px-5 py-2.5 font-medium">{t("acctType")}</th>
+                  <th className="px-5 py-2.5 text-right font-medium">
+                    {t("acctBalance")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {snapshot.accounts.map((account) => (
+                  <tr key={account.id}>
+                    <td className="px-5 py-3">
+                      <span className="font-medium text-ink">
+                        {account.name}
+                      </span>
+                      <span className="ml-2 font-mono text-xs text-ink-muted">
+                        {account.code}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-xs capitalize text-ink-muted">
+                      {account.accountType}
+                    </td>
+                    <td className="tabular-money px-5 py-3 text-right font-mono font-medium text-ink">
+                      {formatUsd(account.balanceMinor)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Main 2-Column Workspace: Transfer Form (left) + Audit Viewer (right) */}
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left: Manual Transfer Form */}
           <section
             aria-labelledby="transfer-form-heading"
             className={cn(
-              "rounded-lg border fintech-border bg-panel p-6 lg:col-span-4",
+              "rounded-xl border fintech-border bg-panel p-5 sm:p-6 lg:col-span-4",
               mobileSection === "transfer" ? "block" : "hidden lg:block"
             )}
           >
-            <div className="mb-5 border-b fintech-border pb-3">
-              <p className="fintech-kicker">Atomic Settlement</p>
-              <h2
-                id="transfer-form-heading"
-                className="text-xl font-semibold text-ink"
-              >
-                Post Journal Transfer
-              </h2>
-            </div>
+            <h2
+              id="transfer-form-heading"
+              className="text-base font-semibold text-ink"
+            >
+              {t("formTitle")}
+            </h2>
 
-            <form onSubmit={handleManualTransfer} className="space-y-4">
+            <form onSubmit={handleManualTransfer} className="mt-4 space-y-4">
               <div>
                 <label
                   htmlFor="src-acct"
-                  className="mb-1 block text-xs font-medium text-ink-muted"
+                  className="mb-1 block text-xs font-medium text-ink"
                 >
-                  Debit Account (Source)
+                  {t("formFrom")}
                 </label>
                 <select
                   id="src-acct"
                   value={sourceAccountId}
                   onChange={(e) => setSourceAccountId(e.target.value)}
-                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-vault px-3 py-2 text-sm text-ink"
                 >
                   {snapshot.accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.code} · {a.name}
+                      {a.name} ({a.code})
                     </option>
                   ))}
                 </select>
@@ -617,19 +761,19 @@ export function LedgerStudioClient() {
               <div>
                 <label
                   htmlFor="dst-acct"
-                  className="mb-1 block text-xs font-medium text-ink-muted"
+                  className="mb-1 block text-xs font-medium text-ink"
                 >
-                  Credit Account (Destination)
+                  {t("formTo")}
                 </label>
                 <select
                   id="dst-acct"
                   value={destinationAccountId}
                   onChange={(e) => setDestinationAccountId(e.target.value)}
-                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-vault px-3 py-2 text-sm text-ink"
                 >
                   {snapshot.accounts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.code} · {a.name}
+                      {a.name} ({a.code})
                     </option>
                   ))}
                 </select>
@@ -638,9 +782,9 @@ export function LedgerStudioClient() {
               <div>
                 <label
                   htmlFor="amount-usd"
-                  className="mb-1 block text-xs font-medium text-ink-muted"
+                  className="mb-1 block text-xs font-medium text-ink"
                 >
-                  Amount (USD — converted to integer cents)
+                  {t("formAmount")}
                 </label>
                 <input
                   id="amount-usd"
@@ -651,16 +795,19 @@ export function LedgerStudioClient() {
                   required
                   value={amountUsd}
                   onChange={(e) => setAmountUsd(e.target.value)}
-                  className="touch-target tabular-money w-full rounded-md border fintech-border bg-elevated px-3 py-2 font-mono text-sm text-ink"
+                  className="touch-target tabular-money w-full rounded-md border fintech-border bg-vault px-3 py-2 font-mono text-sm text-ink"
                 />
+                <p className="mt-1 text-xs text-ink-muted">
+                  {t("formAmountHelp")}
+                </p>
               </div>
 
               <div>
                 <label
                   htmlFor="tx-desc"
-                  className="mb-1 block text-xs font-medium text-ink-muted"
+                  className="mb-1 block text-xs font-medium text-ink"
                 >
-                  Journal Description
+                  {t("formDesc")}
                 </label>
                 <input
                   id="tx-desc"
@@ -668,7 +815,7 @@ export function LedgerStudioClient() {
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-vault px-3 py-2 text-sm text-ink"
                 />
               </div>
 
@@ -676,16 +823,16 @@ export function LedgerStudioClient() {
                 <div className="mb-1 flex items-center justify-between">
                   <label
                     htmlFor="idem-key"
-                    className="text-xs font-medium text-ink-muted"
+                    className="text-xs font-medium text-ink"
                   >
-                    Idempotency-Key Header
+                    {t("formKey")}
                   </label>
                   <button
                     type="button"
                     onClick={() => setIdempotencyKey(makeIdempotencyKey("manual"))}
-                    className="font-mono text-[10px] uppercase text-signal hover:underline"
+                    className="text-xs font-medium text-signal hover:underline"
                   >
-                    Rotate Key
+                    {t("formRotate")}
                   </button>
                 </div>
                 <input
@@ -694,20 +841,19 @@ export function LedgerStudioClient() {
                   required
                   value={idempotencyKey}
                   onChange={(e) => setIdempotencyKey(e.target.value)}
-                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 font-mono text-xs text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-vault px-3 py-2 font-mono text-xs text-ink"
                 />
-                <p className="mt-1 text-[11px] text-ink-muted">
-                  Submit twice with the same key to test idempotent replay, or
-                  change amount to trigger 422 mismatch.
+                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+                  {t("formKeyHelp")}
                 </p>
               </div>
 
               <div>
                 <label
                   htmlFor="webhook-mode"
-                  className="mb-1 block text-xs font-medium text-ink-muted"
+                  className="mb-1 block text-xs font-medium text-ink"
                 >
-                  Partner Webhook Endpoint Behavior
+                  {t("formWebhook")}
                 </label>
                 <select
                   id="webhook-mode"
@@ -715,11 +861,11 @@ export function LedgerStudioClient() {
                   onChange={(e) =>
                     setWebhookMode(e.target.value as WebhookChaosMode)
                   }
-                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-vault px-3 py-2 text-sm text-ink"
                 >
-                  <option value="healthy">Healthy (HTTP 200 OK)</option>
-                  <option value="flaky_500">Flaky Partner (HTTP 500 → DLQ)</option>
-                  <option value="timeout">Partner Timeout (HTTP 504 → DLQ)</option>
+                  <option value="healthy">{t("whHealthy")}</option>
+                  <option value="flaky_500">{t("whFlaky")}</option>
+                  <option value="timeout">{t("whTimeout")}</option>
                 </select>
               </div>
 
@@ -729,7 +875,7 @@ export function LedgerStudioClient() {
                   className={cn(
                     "rounded-md border p-3 text-xs leading-relaxed",
                     transferBanner.tone === "error"
-                      ? "border-danger/50 bg-danger-soft text-danger"
+                      ? "border-danger/40 bg-danger-soft text-danger"
                       : "border-emerald/40 bg-emerald-soft text-emerald"
                   )}
                 >
@@ -740,53 +886,57 @@ export function LedgerStudioClient() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="touch-target inline-flex w-full items-center justify-center gap-2 rounded-md bg-signal px-4 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-vault hover:bg-signal-hover disabled:opacity-55"
+                className="fintech-cta touch-target inline-flex w-full items-center justify-center gap-2 rounded-md bg-signal px-4 py-2.5 text-sm font-medium text-white hover:bg-signal-hover disabled:opacity-55"
               >
                 {submitting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 )}
-                <span>Commit Transfer</span>
+                <span>{submitting ? t("committing") : t("commit")}</span>
               </button>
             </form>
           </section>
 
-          {/* Right: Tabbed Audit Tables */}
+          {/* Right: Consistent Tabbed Audit Viewer */}
           <section
-            aria-label="Audit inspection panels"
+            aria-label="Audit viewer"
             className={cn(
               "space-y-4 lg:col-span-8",
               mobileSection === "audit" ? "block" : "hidden lg:block"
             )}
           >
-            <div className="grid grid-cols-2 overflow-hidden rounded-lg border fintech-border bg-panel sm:grid-cols-4">
+            <div
+              role="tablist"
+              className="grid grid-cols-2 overflow-hidden rounded-xl border fintech-border bg-panel sm:grid-cols-4"
+            >
               {(
                 [
                   {
                     id: "journal",
-                    label: `Journal (${snapshot.transactions.length})`,
+                    label: `${t("tabJournal")} (${snapshot.transactions.length})`,
                   },
                   {
                     id: "webhooks",
-                    label: `Webhooks (${snapshot.webhookEvents.length})`,
+                    label: `${t("tabWebhooks")} (${snapshot.webhookEvents.length})`,
                   },
                   {
                     id: "idempotency",
-                    label: `Idempotency (${snapshot.idempotencyKeys.length})`,
+                    label: `${t("tabIdem")} (${snapshot.idempotencyKeys.length})`,
                   },
-                  { id: "verifier", label: "HMAC Verifier" },
+                  { id: "verifier", label: t("tabVerify") },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  aria-pressed={activeTab === tab.id}
                   className={cn(
-                    "touch-target border-b-2 px-2 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em]",
+                    "touch-target border-b-2 px-3 py-2.5 text-xs font-medium transition-colors",
                     activeTab === tab.id
-                      ? "border-signal bg-elevated text-signal"
+                      ? "border-signal bg-elevated/60 text-signal"
                       : "border-transparent text-ink-muted hover:text-ink"
                   )}
                 >
@@ -795,15 +945,11 @@ export function LedgerStudioClient() {
               ))}
             </div>
 
-            {/* TAB 1: DOUBLE-ENTRY JOURNAL */}
             {activeTab === "journal" ? (
-              <div className="space-y-3 rounded-lg border fintech-border bg-panel p-5">
+              <div className="divide-y divide-line overflow-hidden rounded-xl border fintech-border bg-panel">
                 {snapshot.transactions.map((tx) => (
-                  <article
-                    key={tx.id}
-                    className="rounded-md border fintech-border bg-elevated p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b fintech-border pb-2">
+                  <article key={tx.id} className="p-5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <div>
                         <span className="font-mono text-xs font-semibold text-signal">
                           {tx.referenceCode}
@@ -813,27 +959,29 @@ export function LedgerStudioClient() {
                         </span>
                       </div>
                       <span className="font-mono text-xs text-ink-muted">
-                        Key: {tx.idempotencyKey}
+                        {t("keyLabel")}: {tx.idempotencyKey}
                       </span>
                     </div>
 
-                    <div className="tabular-money mt-3 space-y-1.5 font-mono text-xs">
+                    <div className="tabular-money mt-3 space-y-1.5 border-t fintech-border pt-3 font-mono text-xs">
                       {tx.entries.map((entry) => (
                         <div
                           key={entry.id}
                           className="flex flex-wrap items-center justify-between gap-2"
                         >
                           <span className="text-ink-muted">
-                            <strong
+                            <span
                               className={
                                 entry.direction === "debit"
-                                  ? "text-danger"
-                                  : "text-emerald"
+                                  ? "font-medium text-danger"
+                                  : "font-medium text-emerald"
                               }
                             >
-                              {entry.direction.toUpperCase()}
-                            </strong>{" "}
-                            · {entry.accountCode} ({entry.accountName})
+                              {entry.direction === "debit"
+                                ? t("debit")
+                                : t("credit")}
+                            </span>{" "}
+                            · {entry.accountName} ({entry.accountCode})
                           </span>
                           <span
                             className={
@@ -852,38 +1000,35 @@ export function LedgerStudioClient() {
               </div>
             ) : null}
 
-            {/* TAB 2: WEBHOOK DELIVERY & DEAD-LETTER QUEUE */}
             {activeTab === "webhooks" ? (
-              <div className="space-y-4 rounded-lg border fintech-border bg-panel p-5">
+              <div className="divide-y divide-line overflow-hidden rounded-xl border fintech-border bg-panel">
                 {snapshot.webhookEvents.map((evt) => (
-                  <article
-                    key={evt.id}
-                    className={cn(
-                      "rounded-md border p-4",
-                      evt.status === "dead_letter"
-                        ? "border-danger/60 bg-elevated"
-                        : "fintech-border bg-elevated"
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b fintech-border pb-2">
-                      <div className="flex items-center gap-2">
+                  <article key={evt.id} className="p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {evt.status === "delivered" ? (
-                          <CheckCircle2 className="h-4 w-4 text-emerald" />
+                          <CheckCircle2
+                            className="h-4 w-4 text-emerald"
+                            aria-hidden="true"
+                          />
                         ) : (
-                          <AlertTriangle className="h-4 w-4 text-danger" />
+                          <AlertTriangle
+                            className="h-4 w-4 text-warn"
+                            aria-hidden="true"
+                          />
                         )}
                         <span className="font-mono text-xs font-semibold text-ink">
-                          {evt.id} · {evt.eventType}
+                          {evt.id}
                         </span>
                         <span
                           className={cn(
-                            "rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase",
-                            evt.status === "dead_letter"
-                              ? "bg-danger-soft text-danger"
-                              : "bg-emerald-soft text-emerald"
+                            "text-xs font-medium",
+                            evt.status === "delivered"
+                              ? "text-emerald"
+                              : "text-warn"
                           )}
                         >
-                          {evt.status.replace("_", " ")}
+                          {webhookStatusLabel(evt.status)}
                         </span>
                       </div>
 
@@ -891,127 +1036,132 @@ export function LedgerStudioClient() {
                         <button
                           type="button"
                           onClick={() => loadEventIntoVerifier(evt)}
-                          className="min-h-[32px] rounded border fintech-border px-2.5 py-1 font-mono text-[10px] uppercase text-ink-muted hover:border-signal hover:text-signal"
+                          className="touch-target rounded-md border fintech-border px-3 text-xs font-medium text-ink hover:border-signal hover:text-signal"
                         >
-                          Verify HMAC
+                          {t("verifyThis")}
                         </button>
                         {evt.status === "dead_letter" ? (
                           <button
                             type="button"
                             disabled={replayingId === evt.id}
                             onClick={() => handleReplayEvent(evt.id)}
-                            className="inline-flex min-h-[32px] items-center gap-1 rounded bg-signal px-3 py-1 font-mono text-[10px] font-semibold uppercase text-vault hover:bg-signal-hover disabled:opacity-50"
+                            className="fintech-cta touch-target inline-flex items-center gap-1.5 rounded-md bg-signal px-3.5 text-xs font-medium text-white hover:bg-signal-hover disabled:opacity-50"
                           >
-                            <RefreshCw className="h-3 w-3" />
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>
                               {replayingId === evt.id
-                                ? "Replaying..."
-                                : "Replay from DLQ"}
+                                ? t("replaying")
+                                : t("replay")}
                             </span>
                           </button>
                         ) : null}
                       </div>
                     </div>
 
-                    <p className="mt-2 truncate font-mono text-[11px] text-ink-muted">
-                      Endpoint: {evt.endpointUrl}
-                    </p>
-                    <p className="mt-1 truncate font-mono text-[10px] text-ink-muted">
-                      Signature: {evt.signatureHeader}
+                    <p className="mt-2 truncate font-mono text-xs text-ink-muted">
+                      {t("endpoint")}: {evt.endpointUrl}
                     </p>
 
-                    <ol className="tabular-money mt-3 space-y-1 border-t fintech-border pt-2 font-mono text-[11px]">
-                      {evt.attempts.map((attempt) => (
-                        <li
-                          key={attempt.attemptNumber}
-                          className="flex flex-wrap items-center justify-between gap-2 text-ink-muted"
-                        >
-                          <span>
-                            Attempt #{attempt.attemptNumber} · HTTP{" "}
-                            {attempt.httpStatus ?? "ERR"} ({attempt.latencyMs}ms)
-                          </span>
-                          <span
-                            className={
-                              attempt.outcome === "success"
-                                ? "text-emerald"
-                                : "text-danger"
-                            }
-                          >
-                            {attempt.errorMessage ?? "Delivered OK"}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
+                    <details className="mt-2.5">
+                      <summary className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink">
+                        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {t("resultDetails")} ({evt.attempts.length})
+                        </span>
+                      </summary>
+                      <div className="mt-2 space-y-2 rounded-lg bg-elevated/60 p-3 font-mono text-[11px]">
+                        <p className="truncate text-ink-muted">
+                          {t("signature")}: {evt.signatureHeader}
+                        </p>
+                        <ol className="tabular-money space-y-1 border-t fintech-border pt-2">
+                          {evt.attempts.map((attempt) => (
+                            <li
+                              key={attempt.attemptNumber}
+                              className="flex flex-wrap items-center justify-between gap-2 text-ink-muted"
+                            >
+                              <span>
+                                {t("attempt")} #{attempt.attemptNumber} · HTTP{" "}
+                                {attempt.httpStatus ?? "ERR"} ({attempt.latencyMs}
+                                ms)
+                              </span>
+                              <span
+                                className={
+                                  attempt.outcome === "success"
+                                    ? "text-emerald"
+                                    : "text-danger"
+                                }
+                              >
+                                {attempt.errorMessage ?? t("deliveredLabel")}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    </details>
                   </article>
                 ))}
               </div>
             ) : null}
 
-            {/* TAB 3: IDEMPOTENCY KEY AUDIT */}
             {activeTab === "idempotency" ? (
-              <div className="space-y-3 rounded-lg border fintech-border bg-panel p-5">
+              <div className="divide-y divide-line overflow-hidden rounded-xl border fintech-border bg-panel">
                 {snapshot.idempotencyKeys.map((rec) => (
-                  <div
-                    key={rec.key}
-                    className="rounded-md border fintech-border bg-elevated p-4 font-mono text-xs"
-                  >
+                  <div key={rec.key} className="p-4 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-ink">{rec.key}</span>
-                      <span className="text-emerald">
-                        Hits: {rec.hitCount}{" "}
+                      <span className="font-mono font-semibold text-ink">
+                        {rec.key}
+                      </span>
+                      <span
+                        className={cn(
+                          "font-medium",
+                          rec.hitCount > 1 ? "text-emerald" : "text-ink-muted"
+                        )}
+                      >
+                        {t("idemHits", { n: rec.hitCount })} ·{" "}
                         {rec.hitCount > 1
-                          ? `(${rec.hitCount - 1} duplicates blocked)`
-                          : "(single execution)"}
+                          ? t("idemBlocked", { n: rec.hitCount - 1 })
+                          : t("idemSingle")}
                       </span>
                     </div>
-                    <p className="mt-1.5 truncate text-[11px] text-ink-muted">
-                      SHA-256 Fingerprint: {rec.requestFingerprint}
+                    <p className="mt-1 truncate font-mono text-[11px] text-ink-muted">
+                      {t("fingerprint")}: {rec.requestFingerprint}
                     </p>
                   </div>
                 ))}
               </div>
             ) : null}
 
-            {/* TAB 4: HMAC-SHA256 CONSTANT-TIME VERIFIER */}
             {activeTab === "verifier" ? (
-              <div className="rounded-lg border fintech-border bg-panel p-5 sm:p-6">
-                <div className="mb-4 flex items-center gap-2 border-b fintech-border pb-3">
-                  <ShieldCheck className="h-4 w-4 text-emerald" />
-                  <h2 className="text-xl font-semibold text-ink">
-                    HMAC-SHA256 Constant-Time Signature Verifier
-                  </h2>
-                </div>
-
+              <div className="rounded-xl border fintech-border bg-panel p-5 sm:p-6">
                 <form onSubmit={handleManualVerify} className="space-y-4">
                   <div>
                     <label
                       htmlFor="verify-header"
-                      className="mb-1 block text-xs font-medium text-ink-muted"
+                      className="mb-1 block text-xs font-medium text-ink"
                     >
-                      X-LedgerGuard-Signature Header
+                      {t("verHeader")}
                     </label>
                     <input
                       id="verify-header"
                       type="text"
                       value={verifyHeader}
                       onChange={(e) => setVerifyHeader(e.target.value)}
-                      className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 font-mono text-xs text-signal"
+                      className="touch-target w-full rounded-md border fintech-border bg-vault px-3 py-2 font-mono text-xs text-ink"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="verify-payload"
-                      className="mb-1 block text-xs font-medium text-ink-muted"
+                      className="mb-1 block text-xs font-medium text-ink"
                     >
-                      Raw Webhook JSON Payload (edit 1 character to test tamper
-                      rejection)
+                      {t("verPayload")}
                     </label>
                     <textarea
                       id="verify-payload"
                       rows={5}
                       value={verifyPayload}
                       onChange={(e) => setVerifyPayload(e.target.value)}
-                      className="w-full rounded-md border fintech-border bg-elevated p-3 font-mono text-xs text-ink"
+                      className="w-full rounded-md border fintech-border bg-vault p-3 font-mono text-xs text-ink"
                     />
                   </div>
 
@@ -1019,10 +1169,10 @@ export function LedgerStudioClient() {
                     <div
                       role="status"
                       className={cn(
-                        "flex items-start gap-2 rounded-md border p-3.5 text-xs",
+                        "flex items-start gap-2 rounded-lg border p-3.5 text-xs",
                         verifyVerdict.valid
-                          ? "border-emerald/50 bg-emerald-soft text-emerald"
-                          : "border-danger/50 bg-danger-soft text-danger"
+                          ? "border-emerald/40 bg-emerald-soft text-emerald"
+                          : "border-danger/40 bg-danger-soft text-danger"
                       )}
                     >
                       {verifyVerdict.valid ? (
@@ -1031,10 +1181,8 @@ export function LedgerStudioClient() {
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                       )}
                       <div>
-                        <p className="font-mono font-semibold uppercase">
-                          {verifyVerdict.valid
-                            ? "SIGNATURE VALID"
-                            : "SIGNATURE REJECTED"}
+                        <p className="font-semibold">
+                          {verifyVerdict.valid ? t("verOk") : t("verBad")}
                         </p>
                         <p className="mt-0.5 text-ink">{verifyVerdict.reason}</p>
                       </div>
@@ -1044,12 +1192,10 @@ export function LedgerStudioClient() {
                   <button
                     type="submit"
                     disabled={verifying}
-                    className="touch-target inline-flex items-center gap-2 rounded-md bg-signal px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-vault hover:bg-signal-hover"
+                    className="fintech-cta touch-target inline-flex items-center gap-2 rounded-md bg-signal px-5 py-2.5 text-sm font-medium text-white hover:bg-signal-hover disabled:opacity-55"
                   >
-                    <ShieldCheck className="h-4 w-4" />
-                    <span>
-                      {verifying ? "Verifying..." : "Verify via timingSafeEqual"}
-                    </span>
+                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>{verifying ? t("verBusy") : t("verBtn")}</span>
                   </button>
                 </form>
               </div>
@@ -1058,17 +1204,17 @@ export function LedgerStudioClient() {
         </div>
       </main>
 
-      {/* Mobile-First Thumb-Zone Bottom Navigation Bar */}
+      {/* Mobile bottom navigation bar */}
       <nav
         aria-label="Studio mobile sections"
-        className="fixed inset-x-0 bottom-0 z-40 border-t fintech-border bg-panel/95 backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t fintech-border bg-panel/95 backdrop-blur-xs lg:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-3">
           {(
             [
-              { id: "chaos", label: "Chaos Lab", icon: Zap },
-              { id: "transfer", label: "Transfer", icon: Send },
-              { id: "audit", label: "Audit", icon: ShieldCheck },
+              { id: "lab", label: t("navLab"), icon: Play },
+              { id: "transfer", label: t("navTransfer"), icon: Send },
+              { id: "audit", label: t("navAudit"), icon: ShieldCheck },
             ] as const
           ).map(({ id, label, icon: Icon }) => {
             const active = mobileSection === id;
@@ -1079,9 +1225,9 @@ export function LedgerStudioClient() {
                 onClick={() => setMobileSection(id)}
                 aria-pressed={active}
                 className={cn(
-                  "fintech-cta touch-target flex flex-col items-center justify-center gap-1 border-t-2 px-2 py-2.5 font-mono text-[10px] uppercase tracking-[0.08em]",
+                  "fintech-cta touch-target flex flex-col items-center justify-center gap-1 border-t-2 px-2 py-2.5 text-xs font-medium",
                   active
-                    ? "border-signal bg-elevated text-signal"
+                    ? "border-signal bg-elevated/60 text-signal"
                     : "border-transparent text-ink-muted"
                 )}
               >

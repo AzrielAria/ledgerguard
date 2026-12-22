@@ -1,86 +1,79 @@
 @import "tailwindcss";
 
 :root {
-  /* LEDGERGUARD — Dark-First Precision Fintech Palette */
-  --bg-canvas: #090d14;
-  --bg-surface: #111827;
-  --bg-elevated: #182234;
-  --border-subtle: #243146;
-  --text-primary: #f1f5f9;
-  --text-muted: #94a3b8;
-  --accent-emerald: #10b981;
-  --accent-emerald-soft: rgba(16, 185, 129, 0.12);
-  --accent-signal: #38bdf8;
-  --accent-signal-hover: #0ea5e9;
-  --status-warn: #f59e0b;
-  --status-danger: #f43f5e;
-  --status-danger-soft: rgba(244, 63, 94, 0.12);
+  /* LedgerGuard — quiet, light-first operations console */
+  --canvas: #f5f7f6;
+  --surface: #ffffff;
+  --surface-muted: #eef2ef;
+  --ink: #17211c;
+  --muted: #68756e;
+  --border: #dce4de;
+  --primary: #175b43;
+  --primary-hover: #124a37;
+  --success: #25845a;
+  --warning: #a66a16;
+  --danger: #b33a36;
 
-  --ease-fintech: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ops: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
 }
 
 @theme inline {
-  --color-background: var(--bg-canvas);
-  --color-foreground: var(--text-primary);
-  --color-vault: var(--bg-canvas);
-  --color-panel: var(--bg-surface);
-  --color-elevated: var(--bg-elevated);
-  --color-line: var(--border-subtle);
-  --color-ink: var(--text-primary);
-  --color-ink-muted: var(--text-muted);
-  --color-emerald: var(--accent-emerald);
-  --color-emerald-soft: var(--accent-emerald-soft);
-  --color-signal: var(--accent-signal);
-  --color-signal-hover: var(--accent-signal-hover);
-  --color-warn: var(--status-warn);
-  --color-danger: var(--status-danger);
-  --color-danger-soft: var(--status-danger-soft);
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-vault: var(--canvas);
+  --color-panel: var(--surface);
+  --color-elevated: var(--surface-muted);
+  --color-line: var(--border);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--muted);
+  --color-emerald: var(--success);
+  --color-emerald-soft: rgba(37, 132, 90, 0.09);
+  --color-signal: var(--primary);
+  --color-signal-hover: var(--primary-hover);
+  --color-warn: var(--warning);
+  --color-warn-soft: rgba(166, 106, 22, 0.1);
+  --color-danger: var(--danger);
+  --color-danger-soft: rgba(179, 58, 54, 0.08);
 
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html {
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  color-scheme: dark;
+  background-color: var(--canvas);
+  color: var(--ink);
+  color-scheme: light;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 body {
-  background-color: var(--bg-canvas);
-  background-image: radial-gradient(
-    ellipse 65% 42% at 50% -12%,
-    rgba(16, 185, 129, 0.08),
-    transparent 65%
-  );
-  color: var(--text-primary);
+  background-color: var(--canvas);
+  color: var(--ink);
   font-family: var(--font-sans);
   overflow-x: clip;
 }
 
 ::selection {
-  background-color: rgba(56, 189, 248, 0.25);
-  color: var(--text-primary);
+  background-color: rgba(23, 91, 67, 0.18);
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-signal);
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .fintech-border {
-  border-color: var(--border-subtle);
+  border-color: var(--border);
 }
 
+/* Small section label: sentence case, no uppercase telemetry look */
 .fintech-kicker {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--accent-emerald);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--primary);
 }
 
 .tabular-money {
@@ -94,18 +87,24 @@ body {
 
 .fintech-cta {
   transition:
-    background-color var(--dur-fast) var(--ease-fintech),
-    border-color var(--dur-fast) var(--ease-fintech),
-    color var(--dur-fast) var(--ease-fintech),
-    transform var(--dur-fast) var(--ease-fintech);
+    background-color var(--dur-fast) var(--ease-ops),
+    border-color var(--dur-fast) var(--ease-ops),
+    color var(--dur-fast) var(--ease-ops);
 }
 
-.fintech-cta:active {
-  transform: translateY(1px);
-}
-
+/* Keep content clear of the fixed mobile bottom navigation */
 @media (max-width: 1023px) {
   .has-bottom-bar {
-    padding-bottom: 5.25rem;
+    padding-bottom: 5.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

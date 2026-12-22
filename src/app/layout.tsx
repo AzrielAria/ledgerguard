@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { SmoothScrollProvider } from "@/components/providers/smooth-scroll-provider";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -17,15 +16,15 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "LEDGERGUARD — Idempotent Payment Ledger & Webhook Reliability Studio",
-    template: "%s · LEDGERGUARD",
+    default: "LedgerGuard — Payment flows you can trust under pressure",
+    template: "%s · LedgerGuard",
   },
   description:
-    "Double-entry payment ledger with promise-coalesced Idempotency-Key concurrency protection, HMAC-SHA256 signed webhooks, exponential backoff retries, Dead-Letter Queue replay, and an interactive Chaos Simulator.",
+    "A payment ledger sandbox that keeps balances consistent, prevents duplicate transfers, and recovers from webhook failures. Try it with demo data.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090D14",
+  themeColor: "#F5F7F6",
   width: "device-width",
   initialScale: 1,
 };
@@ -41,7 +40,7 @@ export default function RootLayout({
       className={`${jakarta.variable} ${jetbrainsMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-vault text-ink font-sans antialiased">
-        <SmoothScrollProvider>{children}</SmoothScrollProvider>
+        {children}
       </body>
     </html>
   );

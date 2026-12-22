@@ -15,10 +15,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import {
-  EditorialCardSkeleton,
-  EditorialErrorState,
-} from "@/components/editorial/ui-states";
 import { cn } from "@/lib/utils";
 import type {
   TransferResult,
@@ -47,12 +43,10 @@ export function LedgerStudioClient() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
-  // Active inspection tab
   const [activeTab, setActiveTab] = useState<
     "journal" | "webhooks" | "idempotency" | "verifier"
   >("journal");
 
-  // Chaos banner state
   const [chaosBusy, setChaosBusy] = useState(false);
   const [chaosReport, setChaosReport] = useState<{
     tone: "success" | "alert";
@@ -60,7 +54,6 @@ export function LedgerStudioClient() {
     detail: string;
   } | null>(null);
 
-  // Manual transfer form state
   const [sourceAccountId, setSourceAccountId] = useState("acct-treasury-1000");
   const [destinationAccountId, setDestinationAccountId] =
     useState("acct-escrow-2000");
@@ -78,10 +71,8 @@ export function LedgerStudioClient() {
     message: string;
   } | null>(null);
 
-  // DLQ replay busy id
   const [replayingId, setReplayingId] = useState<string | null>(null);
 
-  // HMAC Verifier sandbox state
   const [verifyPayload, setVerifyPayload] = useState("");
   const [verifyHeader, setVerifyHeader] = useState("");
   const [verifyVerdict, setVerifyVerdict] = useState<{
@@ -108,7 +99,6 @@ export function LedgerStudioClient() {
         setSnapshot(json.data);
         setLoadError(null);
 
-        // Pre-populate HMAC verifier with latest webhook event if empty
         const latestWebhook = json.data.webhookEvents[0];
         if (latestWebhook) {
           setVerifyPayload((prev) => prev || latestWebhook.payloadJson);
@@ -131,7 +121,6 @@ export function LedgerStudioClient() {
     };
   }, [refreshTick]);
 
-  // CHAOS #1: Fire 5 concurrent identical transfer requests simultaneously
   async function handleDoubleClickAttack() {
     setChaosBusy(true);
     setChaosReport(null);
@@ -139,7 +128,7 @@ export function LedgerStudioClient() {
     const payload = {
       sourceAccountId: "acct-treasury-1000",
       destinationAccountId: "acct-payout-3000",
-      amountMinor: 15_000, // $150.00
+      amountMinor: 15_000,
       description: "Chaos Test: 5x Concurrent Double-Click Payout",
       webhookMode: "healthy" as const,
     };
@@ -186,7 +175,6 @@ export function LedgerStudioClient() {
     }
   }
 
-  // CHAOS #2: Trigger a failing partner webhook (HTTP 500 x3 backoff -> Dead-Letter Queue)
   async function handleWebhookStorm() {
     setChaosBusy(true);
     setChaosReport(null);
@@ -201,7 +189,7 @@ export function LedgerStudioClient() {
         body: JSON.stringify({
           sourceAccountId: "acct-escrow-2000",
           destinationAccountId: "acct-revenue-4000",
-          amountMinor: 7_500, // $75.00
+          amountMinor: 7_500,
           description: "Chaos Test: Upstream HTTP 500 Webhook Outage",
           webhookMode: "flaky_500",
         }),
@@ -231,7 +219,6 @@ export function LedgerStudioClient() {
     }
   }
 
-  // CHAOS #3: Load real signed webhook into Verifier & mutate 1 byte to prove HMAC rejection
   async function handleTamperDemo() {
     const target = snapshot?.webhookEvents[0];
     if (!target) return;
@@ -382,10 +369,17 @@ export function LedgerStudioClient() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ivory px-4 py-12 sm:px-8">
-        <div className="mx-auto max-w-7xl space-y-6">
-          <div className="h-10 w-64 animate-pulse bg-ivory-surface" />
-          <EditorialCardSkeleton count={4} />
+      <div className="min-h-screen bg-vault px-4 py-12 sm:px-8">
+        <div className="mx-auto max-w-7xl space-y-6" aria-busy="true">
+          <div className="h-10 w-64 animate-pulse rounded bg-panel" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-32 animate-pulse rounded-lg border fintech-border bg-panel"
+              />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -393,24 +387,31 @@ export function LedgerStudioClient() {
 
   if (loadError || !snapshot) {
     return (
-      <div className="min-h-screen bg-ivory px-4 py-12 sm:px-8">
-        <div className="mx-auto max-w-3xl">
-          <EditorialErrorState
-            message={loadError ?? "Ledger state unavailable."}
-            onRetry={() => {
+      <div className="min-h-screen bg-vault px-4 py-12 sm:px-8">
+        <div className="mx-auto max-w-3xl rounded-lg border border-danger/40 bg-panel p-6">
+          <p className="font-mono text-xs uppercase text-danger">System Error</p>
+          <p className="mt-2 text-sm text-ink-muted">
+            {loadError ?? "Ledger state unavailable."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
               setLoading(true);
               reloadLedger();
             }}
-          />
+            className="touch-target mt-4 rounded-md bg-signal px-4 py-2 font-mono text-xs font-semibold uppercase text-vault"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-ivory text-ink">
+    <div className="min-h-screen bg-vault text-ink">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b editorial-rule bg-ivory/95 backdrop-blur-xs">
+      <header className="sticky top-0 z-30 border-b fintech-border bg-vault/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Link
@@ -418,17 +419,17 @@ export function LedgerStudioClient() {
               className="touch-target inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span className="font-serif text-xl font-medium text-ink">
+              <span className="font-mono text-lg font-semibold text-ink">
                 LEDGERGUARD
               </span>
             </Link>
-            <span className="hidden border-l editorial-rule pl-3 font-mono text-[11px] uppercase tracking-[0.14em] text-crimson sm:inline">
+            <span className="hidden border-l fintech-border pl-3 font-mono text-[11px] uppercase tracking-[0.14em] text-signal sm:inline">
               Interactive Chaos Studio
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-            <span className="inline-flex items-center gap-1.5 border border-crimson/40 bg-ivory-elevated px-3 py-1.5 text-crimson">
+            <span className="tabular-money inline-flex items-center gap-1.5 rounded-full border border-emerald/35 bg-emerald-soft px-3 py-1.5 text-emerald">
               <Scale className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 Σ Journal = {formatUsd(snapshot.invariants.ledgerZeroSumDelta)} (
@@ -443,34 +444,34 @@ export function LedgerStudioClient() {
         {/* CHAOS SIMULATOR CONTROL STRIP */}
         <section
           aria-labelledby="chaos-heading"
-          className="border editorial-rule bg-ivory-elevated p-5 sm:p-6"
+          className="rounded-lg border fintech-border bg-panel p-5 sm:p-6"
         >
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="editorial-kicker">Interactive Reliability Lab</p>
+              <p className="fintech-kicker">Interactive Reliability Lab</p>
               <h1
                 id="chaos-heading"
-                className="font-serif text-2xl font-normal text-ink sm:text-3xl"
+                className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl"
               >
                 1-Click Chaos &amp; Concurrency Simulator
               </h1>
             </div>
-            <div className="flex flex-wrap gap-4 font-mono text-xs text-ink-muted">
+            <div className="tabular-money flex flex-wrap gap-4 font-mono text-xs text-ink-muted">
               <span>
                 Blocked Duplicates:{" "}
-                <strong className="text-crimson">
+                <strong className="text-emerald">
                   {snapshot.invariants.preventedDuplicateCharges}
                 </strong>
               </span>
               <span>
                 DLQ Pending:{" "}
-                <strong className="text-crimson">
+                <strong className="text-warn">
                   {snapshot.invariants.deadLetterCount}
                 </strong>
               </span>
               <span>
                 Delivered:{" "}
-                <strong className="text-ink">
+                <strong className="text-signal">
                   {snapshot.invariants.deliveredWebhookCount}
                 </strong>
               </span>
@@ -482,7 +483,7 @@ export function LedgerStudioClient() {
               type="button"
               disabled={chaosBusy}
               onClick={handleDoubleClickAttack}
-              className="touch-target flex items-center justify-center gap-2 bg-crimson px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-ivory transition-colors hover:bg-crimson-hover disabled:opacity-55"
+              className="touch-target flex items-center justify-center gap-2 rounded-md bg-signal px-4 py-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-vault transition-colors hover:bg-signal-hover disabled:opacity-55"
             >
               {chaosBusy ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -496,9 +497,9 @@ export function LedgerStudioClient() {
               type="button"
               disabled={chaosBusy}
               onClick={handleWebhookStorm}
-              className="touch-target flex items-center justify-center gap-2 border border-ink/25 bg-ivory px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-ink transition-colors hover:border-crimson hover:text-crimson disabled:opacity-55"
+              className="touch-target flex items-center justify-center gap-2 rounded-md border border-warn/40 bg-elevated px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-warn transition-colors hover:border-warn disabled:opacity-55"
             >
-              <ShieldAlert className="h-4 w-4 text-crimson" aria-hidden="true" />
+              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
               <span>Trigger Webhook 500 → DLQ</span>
             </button>
 
@@ -506,9 +507,9 @@ export function LedgerStudioClient() {
               type="button"
               disabled={chaosBusy || snapshot.webhookEvents.length === 0}
               onClick={handleTamperDemo}
-              className="touch-target flex items-center justify-center gap-2 border border-ink/25 bg-ivory px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-ink transition-colors hover:border-crimson hover:text-crimson disabled:opacity-55"
+              className="touch-target flex items-center justify-center gap-2 rounded-md border border-danger/40 bg-elevated px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-danger transition-colors hover:border-danger disabled:opacity-55"
             >
-              <KeyRound className="h-4 w-4 text-crimson" aria-hidden="true" />
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
               <span>Test 1-Byte HMAC Tamper</span>
             </button>
           </div>
@@ -517,10 +518,10 @@ export function LedgerStudioClient() {
             <div
               role="status"
               className={cn(
-                "mt-4 border-l-4 bg-ivory p-4 text-sm",
+                "mt-4 rounded-md border-l-4 bg-elevated p-4 text-sm",
                 chaosReport.tone === "success"
-                  ? "border-ink"
-                  : "border-crimson"
+                  ? "border-emerald"
+                  : "border-danger"
               )}
             >
               <p className="font-semibold text-ink">{chaosReport.title}</p>
@@ -537,19 +538,21 @@ export function LedgerStudioClient() {
             {snapshot.accounts.map((account) => (
               <article
                 key={account.id}
-                className="border editorial-rule bg-ivory-elevated p-5"
+                className="rounded-lg border fintech-border bg-panel p-5"
               >
                 <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.1em] text-ink-muted">
                   <span>{account.code}</span>
-                  <span className="text-crimson">{account.accountType}</span>
+                  <span className="rounded bg-emerald-soft px-2 py-0.5 text-[10px] text-emerald">
+                    {account.accountType}
+                  </span>
                 </div>
-                <h2 className="mt-2 font-serif text-lg text-ink">
+                <h2 className="mt-2.5 text-base font-medium text-ink">
                   {account.name}
                 </h2>
-                <p className="mt-3 font-mono text-2xl font-medium tracking-tight text-ink">
+                <p className="tabular-money mt-3 font-mono text-2xl font-semibold tracking-tight text-ink">
                   {formatUsd(account.balanceMinor)}
                 </p>
-                <p className="mt-1 font-mono text-[10px] text-ink-muted">
+                <p className="tabular-money mt-1 font-mono text-[10px] text-ink-muted">
                   {account.balanceMinor.toLocaleString()} minor units (cents)
                 </p>
               </article>
@@ -562,13 +565,13 @@ export function LedgerStudioClient() {
           {/* Left: Manual Transfer Form */}
           <section
             aria-labelledby="transfer-form-heading"
-            className="border editorial-rule bg-ivory-elevated p-6 lg:col-span-4"
+            className="rounded-lg border fintech-border bg-panel p-6 lg:col-span-4"
           >
-            <div className="mb-5 border-b editorial-rule pb-3">
-              <p className="editorial-kicker">Atomic Settlement</p>
+            <div className="mb-5 border-b fintech-border pb-3">
+              <p className="fintech-kicker">Atomic Settlement</p>
               <h2
                 id="transfer-form-heading"
-                className="font-serif text-2xl font-normal text-ink"
+                className="text-xl font-semibold text-ink"
               >
                 Post Journal Transfer
               </h2>
@@ -578,7 +581,7 @@ export function LedgerStudioClient() {
               <div>
                 <label
                   htmlFor="src-acct"
-                  className="mb-1 block text-xs font-medium text-ink"
+                  className="mb-1 block text-xs font-medium text-ink-muted"
                 >
                   Debit Account (Source)
                 </label>
@@ -586,7 +589,7 @@ export function LedgerStudioClient() {
                   id="src-acct"
                   value={sourceAccountId}
                   onChange={(e) => setSourceAccountId(e.target.value)}
-                  className="touch-target w-full border editorial-ink-rule bg-ivory px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
                 >
                   {snapshot.accounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -599,7 +602,7 @@ export function LedgerStudioClient() {
               <div>
                 <label
                   htmlFor="dst-acct"
-                  className="mb-1 block text-xs font-medium text-ink"
+                  className="mb-1 block text-xs font-medium text-ink-muted"
                 >
                   Credit Account (Destination)
                 </label>
@@ -607,7 +610,7 @@ export function LedgerStudioClient() {
                   id="dst-acct"
                   value={destinationAccountId}
                   onChange={(e) => setDestinationAccountId(e.target.value)}
-                  className="touch-target w-full border editorial-ink-rule bg-ivory px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
                 >
                   {snapshot.accounts.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -620,7 +623,7 @@ export function LedgerStudioClient() {
               <div>
                 <label
                   htmlFor="amount-usd"
-                  className="mb-1 block text-xs font-medium text-ink"
+                  className="mb-1 block text-xs font-medium text-ink-muted"
                 >
                   Amount (USD — converted to integer cents)
                 </label>
@@ -633,14 +636,14 @@ export function LedgerStudioClient() {
                   required
                   value={amountUsd}
                   onChange={(e) => setAmountUsd(e.target.value)}
-                  className="touch-target w-full border editorial-ink-rule bg-ivory px-3 py-2 font-mono text-sm text-ink"
+                  className="touch-target tabular-money w-full rounded-md border fintech-border bg-elevated px-3 py-2 font-mono text-sm text-ink"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="tx-desc"
-                  className="mb-1 block text-xs font-medium text-ink"
+                  className="mb-1 block text-xs font-medium text-ink-muted"
                 >
                   Journal Description
                 </label>
@@ -650,7 +653,7 @@ export function LedgerStudioClient() {
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="touch-target w-full border editorial-ink-rule bg-ivory px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
                 />
               </div>
 
@@ -658,14 +661,14 @@ export function LedgerStudioClient() {
                 <div className="mb-1 flex items-center justify-between">
                   <label
                     htmlFor="idem-key"
-                    className="text-xs font-medium text-ink"
+                    className="text-xs font-medium text-ink-muted"
                   >
                     Idempotency-Key Header
                   </label>
                   <button
                     type="button"
                     onClick={() => setIdempotencyKey(makeIdempotencyKey("manual"))}
-                    className="font-mono text-[10px] uppercase text-crimson hover:underline"
+                    className="font-mono text-[10px] uppercase text-signal hover:underline"
                   >
                     Rotate Key
                   </button>
@@ -676,18 +679,18 @@ export function LedgerStudioClient() {
                   required
                   value={idempotencyKey}
                   onChange={(e) => setIdempotencyKey(e.target.value)}
-                  className="touch-target w-full border editorial-ink-rule bg-ivory px-3 py-2 font-mono text-xs text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 font-mono text-xs text-ink"
                 />
                 <p className="mt-1 text-[11px] text-ink-muted">
                   Submit twice with the same key to test idempotent replay, or
-                  change amount with the same key to trigger 422 mismatch!
+                  change amount to trigger 422 mismatch.
                 </p>
               </div>
 
               <div>
                 <label
                   htmlFor="webhook-mode"
-                  className="mb-1 block text-xs font-medium text-ink"
+                  className="mb-1 block text-xs font-medium text-ink-muted"
                 >
                   Partner Webhook Endpoint Behavior
                 </label>
@@ -697,7 +700,7 @@ export function LedgerStudioClient() {
                   onChange={(e) =>
                     setWebhookMode(e.target.value as WebhookChaosMode)
                   }
-                  className="touch-target w-full border editorial-ink-rule bg-ivory px-3 py-2 text-sm text-ink"
+                  className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 text-sm text-ink"
                 >
                   <option value="healthy">Healthy (HTTP 200 OK)</option>
                   <option value="flaky_500">Flaky Partner (HTTP 500 → DLQ)</option>
@@ -709,10 +712,10 @@ export function LedgerStudioClient() {
                 <p
                   role={transferBanner.tone === "error" ? "alert" : "status"}
                   className={cn(
-                    "border p-3 text-xs leading-relaxed",
+                    "rounded-md border p-3 text-xs leading-relaxed",
                     transferBanner.tone === "error"
-                      ? "border-crimson bg-ivory text-crimson"
-                      : "editorial-rule bg-ivory text-ink"
+                      ? "border-danger/50 bg-danger-soft text-danger"
+                      : "border-emerald/40 bg-emerald-soft text-emerald"
                   )}
                 >
                   {transferBanner.message}
@@ -722,7 +725,7 @@ export function LedgerStudioClient() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="touch-target inline-flex w-full items-center justify-center gap-2 bg-ink px-4 py-2.5 font-mono text-xs uppercase tracking-[0.1em] text-ivory hover:bg-crimson disabled:opacity-55"
+                className="touch-target inline-flex w-full items-center justify-center gap-2 rounded-md bg-signal px-4 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-vault hover:bg-signal-hover disabled:opacity-55"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -739,7 +742,7 @@ export function LedgerStudioClient() {
             aria-label="Audit inspection panels"
             className="space-y-4 lg:col-span-8"
           >
-            <div className="grid grid-cols-2 border editorial-rule bg-ivory-elevated sm:grid-cols-4">
+            <div className="grid grid-cols-2 overflow-hidden rounded-lg border fintech-border bg-panel sm:grid-cols-4">
               {(
                 [
                   {
@@ -765,7 +768,7 @@ export function LedgerStudioClient() {
                   className={cn(
                     "touch-target border-b-2 px-2 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em]",
                     activeTab === tab.id
-                      ? "border-crimson bg-ivory text-crimson"
+                      ? "border-signal bg-elevated text-signal"
                       : "border-transparent text-ink-muted hover:text-ink"
                   )}
                 >
@@ -776,15 +779,15 @@ export function LedgerStudioClient() {
 
             {/* TAB 1: DOUBLE-ENTRY JOURNAL */}
             {activeTab === "journal" ? (
-              <div className="space-y-3 border editorial-rule bg-ivory-elevated p-5">
+              <div className="space-y-3 rounded-lg border fintech-border bg-panel p-5">
                 {snapshot.transactions.map((tx) => (
                   <article
                     key={tx.id}
-                    className="border editorial-rule bg-ivory p-4"
+                    className="rounded-md border fintech-border bg-elevated p-4"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b editorial-rule pb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b fintech-border pb-2">
                       <div>
-                        <span className="font-mono text-xs font-semibold text-crimson">
+                        <span className="font-mono text-xs font-semibold text-signal">
                           {tx.referenceCode}
                         </span>
                         <span className="ml-2 text-sm font-medium text-ink">
@@ -796,7 +799,7 @@ export function LedgerStudioClient() {
                       </span>
                     </div>
 
-                    <div className="mt-3 space-y-1.5 font-mono text-xs">
+                    <div className="tabular-money mt-3 space-y-1.5 font-mono text-xs">
                       {tx.entries.map((entry) => (
                         <div
                           key={entry.id}
@@ -806,8 +809,8 @@ export function LedgerStudioClient() {
                             <strong
                               className={
                                 entry.direction === "debit"
-                                  ? "text-crimson"
-                                  : "text-ink"
+                                  ? "text-danger"
+                                  : "text-emerald"
                               }
                             >
                               {entry.direction.toUpperCase()}
@@ -817,8 +820,8 @@ export function LedgerStudioClient() {
                           <span
                             className={
                               entry.signedAmountMinor < 0
-                                ? "text-crimson"
-                                : "text-ink"
+                                ? "text-danger"
+                                : "text-emerald"
                             }
                           >
                             {formatUsd(entry.signedAmountMinor)}
@@ -833,33 +836,33 @@ export function LedgerStudioClient() {
 
             {/* TAB 2: WEBHOOK DELIVERY & DEAD-LETTER QUEUE */}
             {activeTab === "webhooks" ? (
-              <div className="space-y-4 border editorial-rule bg-ivory-elevated p-5">
+              <div className="space-y-4 rounded-lg border fintech-border bg-panel p-5">
                 {snapshot.webhookEvents.map((evt) => (
                   <article
                     key={evt.id}
                     className={cn(
-                      "border p-4",
+                      "rounded-md border p-4",
                       evt.status === "dead_letter"
-                        ? "border-crimson bg-ivory"
-                        : "editorial-rule bg-ivory"
+                        ? "border-danger/60 bg-elevated"
+                        : "fintech-border bg-elevated"
                     )}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b editorial-rule pb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b fintech-border pb-2">
                       <div className="flex items-center gap-2">
                         {evt.status === "delivered" ? (
-                          <CheckCircle2 className="h-4 w-4 text-ink" />
+                          <CheckCircle2 className="h-4 w-4 text-emerald" />
                         ) : (
-                          <AlertTriangle className="h-4 w-4 text-crimson" />
+                          <AlertTriangle className="h-4 w-4 text-danger" />
                         )}
                         <span className="font-mono text-xs font-semibold text-ink">
                           {evt.id} · {evt.eventType}
                         </span>
                         <span
                           className={cn(
-                            "border px-2 py-0.5 font-mono text-[10px] uppercase",
+                            "rounded-full px-2.5 py-0.5 font-mono text-[10px] uppercase",
                             evt.status === "dead_letter"
-                              ? "border-crimson bg-crimson text-ivory"
-                              : "border-camel text-ink-muted"
+                              ? "bg-danger-soft text-danger"
+                              : "bg-emerald-soft text-emerald"
                           )}
                         >
                           {evt.status.replace("_", " ")}
@@ -870,7 +873,7 @@ export function LedgerStudioClient() {
                         <button
                           type="button"
                           onClick={() => loadEventIntoVerifier(evt)}
-                          className="min-h-[32px] border editorial-ink-rule px-2.5 py-1 font-mono text-[10px] uppercase text-ink hover:border-crimson hover:text-crimson"
+                          className="min-h-[32px] rounded border fintech-border px-2.5 py-1 font-mono text-[10px] uppercase text-ink-muted hover:border-signal hover:text-signal"
                         >
                           Verify HMAC
                         </button>
@@ -879,7 +882,7 @@ export function LedgerStudioClient() {
                             type="button"
                             disabled={replayingId === evt.id}
                             onClick={() => handleReplayEvent(evt.id)}
-                            className="inline-flex min-h-[32px] items-center gap-1 bg-crimson px-3 py-1 font-mono text-[10px] uppercase text-ivory hover:bg-crimson-hover disabled:opacity-50"
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded bg-signal px-3 py-1 font-mono text-[10px] font-semibold uppercase text-vault hover:bg-signal-hover disabled:opacity-50"
                           >
                             <RefreshCw className="h-3 w-3" />
                             <span>
@@ -899,7 +902,7 @@ export function LedgerStudioClient() {
                       Signature: {evt.signatureHeader}
                     </p>
 
-                    <ol className="mt-3 space-y-1 border-t editorial-rule pt-2 font-mono text-[11px]">
+                    <ol className="tabular-money mt-3 space-y-1 border-t fintech-border pt-2 font-mono text-[11px]">
                       {evt.attempts.map((attempt) => (
                         <li
                           key={attempt.attemptNumber}
@@ -912,8 +915,8 @@ export function LedgerStudioClient() {
                           <span
                             className={
                               attempt.outcome === "success"
-                                ? "text-ink"
-                                : "text-crimson"
+                                ? "text-emerald"
+                                : "text-danger"
                             }
                           >
                             {attempt.errorMessage ?? "Delivered OK"}
@@ -928,15 +931,15 @@ export function LedgerStudioClient() {
 
             {/* TAB 3: IDEMPOTENCY KEY AUDIT */}
             {activeTab === "idempotency" ? (
-              <div className="space-y-3 border editorial-rule bg-ivory-elevated p-5">
+              <div className="space-y-3 rounded-lg border fintech-border bg-panel p-5">
                 {snapshot.idempotencyKeys.map((rec) => (
                   <div
                     key={rec.key}
-                    className="border editorial-rule bg-ivory p-4 font-mono text-xs"
+                    className="rounded-md border fintech-border bg-elevated p-4 font-mono text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-ink">{rec.key}</span>
-                      <span className="text-crimson">
+                      <span className="text-emerald">
                         Hits: {rec.hitCount}{" "}
                         {rec.hitCount > 1
                           ? `(${rec.hitCount - 1} duplicates blocked)`
@@ -953,10 +956,10 @@ export function LedgerStudioClient() {
 
             {/* TAB 4: HMAC-SHA256 CONSTANT-TIME VERIFIER */}
             {activeTab === "verifier" ? (
-              <div className="border editorial-rule bg-ivory-elevated p-5 sm:p-6">
-                <div className="mb-4 flex items-center gap-2 border-b editorial-rule pb-3">
-                  <ShieldCheck className="h-4 w-4 text-crimson" />
-                  <h2 className="font-serif text-xl text-ink">
+              <div className="rounded-lg border fintech-border bg-panel p-5 sm:p-6">
+                <div className="mb-4 flex items-center gap-2 border-b fintech-border pb-3">
+                  <ShieldCheck className="h-4 w-4 text-emerald" />
+                  <h2 className="text-xl font-semibold text-ink">
                     HMAC-SHA256 Constant-Time Signature Verifier
                   </h2>
                 </div>
@@ -965,7 +968,7 @@ export function LedgerStudioClient() {
                   <div>
                     <label
                       htmlFor="verify-header"
-                      className="mb-1 block text-xs font-medium text-ink"
+                      className="mb-1 block text-xs font-medium text-ink-muted"
                     >
                       X-LedgerGuard-Signature Header
                     </label>
@@ -974,13 +977,13 @@ export function LedgerStudioClient() {
                       type="text"
                       value={verifyHeader}
                       onChange={(e) => setVerifyHeader(e.target.value)}
-                      className="touch-target w-full border editorial-ink-rule bg-ivory px-3 py-2 font-mono text-xs text-ink"
+                      className="touch-target w-full rounded-md border fintech-border bg-elevated px-3 py-2 font-mono text-xs text-signal"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="verify-payload"
-                      className="mb-1 block text-xs font-medium text-ink"
+                      className="mb-1 block text-xs font-medium text-ink-muted"
                     >
                       Raw Webhook JSON Payload (edit 1 character to test tamper
                       rejection)
@@ -990,7 +993,7 @@ export function LedgerStudioClient() {
                       rows={5}
                       value={verifyPayload}
                       onChange={(e) => setVerifyPayload(e.target.value)}
-                      className="w-full border editorial-ink-rule bg-ivory p-3 font-mono text-xs text-ink"
+                      className="w-full rounded-md border fintech-border bg-elevated p-3 font-mono text-xs text-ink"
                     />
                   </div>
 
@@ -998,10 +1001,10 @@ export function LedgerStudioClient() {
                     <div
                       role="status"
                       className={cn(
-                        "flex items-start gap-2 border p-3.5 text-xs",
+                        "flex items-start gap-2 rounded-md border p-3.5 text-xs",
                         verifyVerdict.valid
-                          ? "border-ink bg-ivory text-ink"
-                          : "border-crimson bg-ivory text-crimson"
+                          ? "border-emerald/50 bg-emerald-soft text-emerald"
+                          : "border-danger/50 bg-danger-soft text-danger"
                       )}
                     >
                       {verifyVerdict.valid ? (
@@ -1015,7 +1018,7 @@ export function LedgerStudioClient() {
                             ? "SIGNATURE VALID"
                             : "SIGNATURE REJECTED"}
                         </p>
-                        <p className="mt-0.5">{verifyVerdict.reason}</p>
+                        <p className="mt-0.5 text-ink">{verifyVerdict.reason}</p>
                       </div>
                     </div>
                   ) : null}
@@ -1023,7 +1026,7 @@ export function LedgerStudioClient() {
                   <button
                     type="submit"
                     disabled={verifying}
-                    className="touch-target inline-flex items-center gap-2 bg-crimson px-5 py-2.5 font-mono text-xs uppercase tracking-[0.1em] text-ivory hover:bg-crimson-hover"
+                    className="touch-target inline-flex items-center gap-2 rounded-md bg-signal px-5 py-2.5 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-vault hover:bg-signal-hover"
                   >
                     <ShieldCheck className="h-4 w-4" />
                     <span>

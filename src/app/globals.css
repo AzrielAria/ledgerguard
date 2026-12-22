@@ -1,91 +1,90 @@
 @import "tailwindcss";
 
 :root {
-  /* Official Minimalist Editorial Palette */
-  --ivory: #f7f2e9;
-  --ivory-surface: #efe8da;
-  --ivory-elevated: #fbf8f2;
-  --warm-ink: #1e1714;
-  --warm-ink-muted: #5c4f47;
-  --crimson: #8e1b2c;
-  --crimson-hover: #731422;
-  --camel: #c19a6b;
-  --camel-hairline: rgba(193, 154, 107, 0.42);
-  --ink-hairline: rgba(30, 23, 20, 0.14);
+  /* LEDGERGUARD — Dark-First Precision Fintech Palette */
+  --bg-canvas: #090d14;
+  --bg-surface: #111827;
+  --bg-elevated: #182234;
+  --border-subtle: #243146;
+  --text-primary: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent-emerald: #10b981;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.12);
+  --accent-signal: #38bdf8;
+  --accent-signal-hover: #0ea5e9;
+  --status-warn: #f59e0b;
+  --status-danger: #f43f5e;
+  --status-danger-soft: rgba(244, 63, 94, 0.12);
 }
 
 @theme inline {
-  --color-background: var(--ivory);
-  --color-foreground: var(--warm-ink);
-  --color-ivory: var(--ivory);
-  --color-ivory-surface: var(--ivory-surface);
-  --color-ivory-elevated: var(--ivory-elevated);
-  --color-ink: var(--warm-ink);
-  --color-ink-muted: var(--warm-ink-muted);
-  --color-crimson: var(--crimson);
-  --color-crimson-hover: var(--crimson-hover);
-  --color-camel: var(--camel);
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text-primary);
+  --color-vault: var(--bg-canvas);
+  --color-panel: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-line: var(--border-subtle);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-muted);
+  --color-emerald: var(--accent-emerald);
+  --color-emerald-soft: var(--accent-emerald-soft);
+  --color-signal: var(--accent-signal);
+  --color-signal-hover: var(--accent-signal-hover);
+  --color-warn: var(--status-warn);
+  --color-danger: var(--status-danger);
+  --color-danger-soft: var(--status-danger-soft);
 
-  --font-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html {
-  background-color: var(--ivory);
-  color: var(--warm-ink);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  color-scheme: dark;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  background-color: var(--ivory);
-  color: var(--warm-ink);
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    ellipse 70% 45% at 50% -10%,
+    rgba(16, 185, 129, 0.09),
+    transparent 65%
+  );
+  color: var(--text-primary);
   font-family: var(--font-sans);
   overflow-x: clip;
 }
 
 ::selection {
-  background-color: rgba(142, 27, 44, 0.16);
-  color: var(--warm-ink);
+  background-color: rgba(56, 189, 248, 0.25);
+  color: var(--text-primary);
 }
 
 :focus-visible {
-  outline: 2px solid var(--crimson);
+  outline: 2px solid var(--accent-signal);
   outline-offset: 2px;
 }
 
-/* Editorial hairlines and typographic rhythm */
-.editorial-rule {
-  border-color: var(--camel-hairline);
+.fintech-border {
+  border-color: var(--border-subtle);
 }
 
-.editorial-ink-rule {
-  border-color: var(--ink-hairline);
-}
-
-.editorial-kicker {
+.fintech-kicker {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--crimson);
+  color: var(--accent-emerald);
 }
 
-/* Minimum 44x44px mobile touch targets helper */
+.tabular-money {
+  font-variant-numeric: tabular-nums;
+}
+
 .touch-target {
   min-height: 44px;
   min-width: 44px;
-}
-
-/* Print-friendly dossier output */
-@media print {
-  body {
-    background: #ffffff;
-    color: #000000;
-  }
-  .no-print {
-    display: none !important;
-  }
 }

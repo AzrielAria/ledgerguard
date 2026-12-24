@@ -33,7 +33,8 @@ export function jsonError(
   code: ErrorCode,
   message: string,
   statusCode: number,
-  details?: unknown
+  details?: unknown,
+  headers?: Record<string, string>
 ) {
   return NextResponse.json(
     {
@@ -43,7 +44,10 @@ export function jsonError(
         ...(details !== undefined ? { details } : {}),
       },
     },
-    { status: statusCode }
+    {
+      status: statusCode,
+      ...(headers ? { headers } : {}),
+    }
   );
 }
 
@@ -61,11 +65,26 @@ export function handleApiError(error: unknown) {
   }
 
   if (error instanceof AppError) {
+    const extraHeaders: Record<string, string> | undefined =
+      error.code === "RATE_LIMITED" &&
+      typeof error.details === "object" &&
+      error.details !== null &&
+      "retryAfterSeconds" in error.details &&
+      typeof (error.details as { retryAfterSeconds?: unknown }).retryAfterSeconds ===
+        "number"
+        ? {
+            "Retry-After": String(
+              (error.details as { retryAfterSeconds: number }).retryAfterSeconds
+            ),
+          }
+        : undefined;
+
     return jsonError(
       error.code,
       error.message,
       error.statusCode,
-      error.details
+      error.details,
+      extraHeaders
     );
   }
 

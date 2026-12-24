@@ -1,12 +1,17 @@
-import { connection, NextResponse } from "next/server";
+import { connection, type NextRequest, NextResponse } from "next/server";
 import { handleApiError } from "@/server/http/errors";
-import { getLedgerEngine } from "@/server/ledger/engine";
+import {
+  attachSandboxSessionCookie,
+  resolveSandboxSession,
+} from "@/server/http/sandbox-session";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     await connection();
-    const snapshot = getLedgerEngine().getSnapshot();
-    return NextResponse.json(
+    const session = resolveSandboxSession(request);
+    const snapshot = session.engine.getSnapshot(session.sessionId);
+
+    const response = NextResponse.json(
       { data: snapshot },
       {
         status: 200,
@@ -15,6 +20,8 @@ export async function GET() {
         },
       }
     );
+
+    return attachSandboxSessionCookie(response, session);
   } catch (error) {
     return handleApiError(error);
   }

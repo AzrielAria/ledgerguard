@@ -43,7 +43,23 @@ export const verifyWebhookSignatureSchema = z
   })
   .strict();
 
+export const resetSandboxSchema = z
+  .object({
+    mode: z.enum(["sample", "empty"]).optional().default("sample"),
+  })
+  .strict();
+
+export const transactionListQuerySchema = z.object({
+  status: z
+    .enum(["all", "committed", "reversed", "delivered", "dead_letter", "replayed"])
+    .optional()
+    .default("all"),
+  q: z.string().trim().max(120).optional().default(""),
+});
+
 export type CreateTransferInput = z.infer<typeof createTransferSchema>;
 export type VerifyWebhookSignatureInput = z.infer<
   typeof verifyWebhookSignatureSchema
 >;
+export type ResetSandboxInput = z.infer<typeof resetSandboxSchema>;
+export type TransactionListQuery = z.infer<typeof transactionListQuerySchema>;

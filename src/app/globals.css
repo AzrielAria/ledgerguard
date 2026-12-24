@@ -1,47 +1,69 @@
 @import "tailwindcss";
 
 :root {
-  /* LedgerGuard — quiet, light-first operations console */
-  --canvas: #f5f7f6;
+  /* LedgerGuard — "Rel Transaksi" light-first operations console (WCAG AA >= 4.5:1) */
+  --ground: #eef2f0;
   --surface: #ffffff;
-  --surface-muted: #eef2ef;
-  --ink: #17211c;
-  --muted: #68756e;
-  --border: #dce4de;
+  --surface-subtle: #e4ebe7;
+  --ink: #14231c;
+  --muted: #4f5f57;
+  --border: #cfd9d3;
+  --border-strong: #b4c4bb;
   --primary: #175b43;
-  --primary-hover: #124a37;
-  --success: #25845a;
-  --warning: #a66a16;
-  --danger: #b33a36;
+  --primary-hover: #114734;
+  --primary-soft: rgba(23, 91, 67, 0.09);
+  --on-primary: #ffffff;
+  --debit: #a8322e;
+  --debit-soft: rgba(168, 50, 46, 0.09);
+  --credit: #1d6f4a;
+  --credit-soft: rgba(29, 111, 74, 0.1);
+  --warn: #8a5300;
+  --warn-soft: rgba(138, 83, 0, 0.1);
+
+  /* Dark surface strictly for raw JSON payloads, signatures, and cURL blocks */
+  --code-surface: #141f1a;
+  --code-ink: #eaf2ee;
+  --code-muted: #9eb3a8;
+  --code-border: #263830;
+  --code-highlight: rgba(168, 50, 46, 0.55);
+  --code-highlight-ink: #fff4f4;
 
   --ease-ops: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
+  --dur-rail: 280ms;
 }
 
 @theme inline {
-  --color-background: var(--canvas);
-  --color-foreground: var(--ink);
-  --color-vault: var(--canvas);
-  --color-panel: var(--surface);
-  --color-elevated: var(--surface-muted);
-  --color-line: var(--border);
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
   --color-ink: var(--ink);
-  --color-ink-muted: var(--muted);
-  --color-emerald: var(--success);
-  --color-emerald-soft: rgba(37, 132, 90, 0.09);
-  --color-signal: var(--primary);
-  --color-signal-hover: var(--primary-hover);
-  --color-warn: var(--warning);
-  --color-warn-soft: rgba(166, 106, 22, 0.1);
-  --color-danger: var(--danger);
-  --color-danger-soft: rgba(179, 58, 54, 0.08);
+  --color-muted: var(--muted);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-debit: var(--debit);
+  --color-debit-soft: var(--debit-soft);
+  --color-credit: var(--credit);
+  --color-credit-soft: var(--credit-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-code-surface: var(--code-surface);
+  --color-code-ink: var(--code-ink);
+  --color-code-muted: var(--code-muted);
+  --color-code-border: var(--code-border);
+  --color-code-highlight: var(--code-highlight);
+  --color-code-highlight-ink: var(--code-highlight-ink);
 
-  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html {
-  background-color: var(--canvas);
+  background-color: var(--ground);
   color: var(--ink);
   color-scheme: light;
   text-rendering: optimizeLegibility;
@@ -49,7 +71,7 @@ html {
 }
 
 body {
-  background-color: var(--canvas);
+  background-color: var(--ground);
   color: var(--ink);
   font-family: var(--font-sans);
   overflow-x: clip;
@@ -65,15 +87,8 @@ body {
   outline-offset: 2px;
 }
 
-.fintech-border {
+.lg-border {
   border-color: var(--border);
-}
-
-/* Small section label: sentence case, no uppercase telemetry look */
-.fintech-kicker {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--primary);
 }
 
 .tabular-money {
@@ -85,17 +100,35 @@ body {
   min-width: 44px;
 }
 
-.fintech-cta {
+.lg-transition {
   transition:
     background-color var(--dur-fast) var(--ease-ops),
     border-color var(--dur-fast) var(--ease-ops),
-    color var(--dur-fast) var(--ease-ops);
+    color var(--dur-fast) var(--ease-ops),
+    opacity var(--dur-rail) var(--ease-ops);
 }
 
-/* Keep content clear of the fixed mobile bottom navigation */
+@keyframes rail-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.rail-running {
+  animation: rail-pulse 0.9s ease-in-out infinite;
+}
+
+/* Keep mobile content above sticky bottom bar + bottom navigation */
 @media (max-width: 1023px) {
-  .has-bottom-bar {
+  .has-mobile-nav {
     padding-bottom: 5.5rem;
+  }
+  .has-mobile-sticky-cta {
+    padding-bottom: 9.5rem;
   }
 }
 
@@ -104,6 +137,7 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

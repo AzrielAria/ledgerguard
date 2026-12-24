@@ -9,6 +9,15 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional().or(z.literal("")),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional().or(z.literal("")),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().min(1).optional().or(z.literal("")),
+  LEDGERGUARD_WEBHOOK_SECRET: z.string().optional().or(z.literal("")),
+  LEDGERGUARD_ALLOW_SANDBOX_SECRET: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  LEDGERGUARD_STRICT_SECRET: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   KRONIK_DEMO_MODE: z
     .enum(["true", "false"])
     .default("true")
@@ -31,6 +40,10 @@ export function getServerEnv(): ServerEnv {
     NEXT_PUBLIC_SUPABASE_ANON_KEY:
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
     GOOGLE_GENERATIVE_AI_API_KEY: process.env.GOOGLE_GENERATIVE_AI_API_KEY || "",
+    LEDGERGUARD_WEBHOOK_SECRET: process.env.LEDGERGUARD_WEBHOOK_SECRET || "",
+    LEDGERGUARD_ALLOW_SANDBOX_SECRET:
+      process.env.LEDGERGUARD_ALLOW_SANDBOX_SECRET ?? "true",
+    LEDGERGUARD_STRICT_SECRET: process.env.LEDGERGUARD_STRICT_SECRET ?? "false",
     KRONIK_DEMO_MODE: process.env.KRONIK_DEMO_MODE ?? "true",
   });
 

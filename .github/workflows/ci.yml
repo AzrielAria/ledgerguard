@@ -1,4 +1,4 @@
-name: KRONIK CI
+name: LedgerGuard CI
 
 on:
   push:
@@ -40,5 +40,5 @@ jobs:
       - name: Next.js production build
         run: npm run build
         env:
-          KRONIK_DEMO_MODE: "true"
-          NEXT_PUBLIC_APP_URL: "https://kronik.example.com"
+          LEDGERGUARD_ALLOW_SANDBOX_SECRET: "true"
+          NEXT_PUBLIC_APP_URL: "https://ledgerguard.example.com"

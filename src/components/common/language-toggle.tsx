@@ -11,7 +11,7 @@ export function LanguageToggle({ className }: { className?: string }) {
       role="group"
       aria-label="Language / Bahasa"
       className={cn(
-        "inline-flex overflow-hidden rounded-md border fintech-border bg-panel text-xs font-semibold",
+        "inline-flex overflow-hidden rounded border lg-border bg-surface text-xs font-semibold",
         className
       )}
     >
@@ -23,10 +23,10 @@ export function LanguageToggle({ className }: { className?: string }) {
           onClick={() => setLang(code)}
           aria-pressed={lang === code}
           className={cn(
-            "fintech-cta touch-target px-3",
+            "lg-transition touch-target px-3",
             lang === code
-              ? "bg-signal text-vault"
-              : "text-ink-muted hover:text-ink"
+              ? "bg-primary text-on-primary"
+              : "text-muted hover:text-ink"
           )}
         >
           {code.toUpperCase()}

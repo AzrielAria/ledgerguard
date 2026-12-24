@@ -1,45 +1,239 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, CheckCircle2, ChevronDown } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  Loader2,
+  Play,
+  ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { LanguageToggle } from "@/components/common/language-toggle";
+import type { RailVisualState } from "@/components/studio/hooks/useScenario";
+import { TraceRail } from "@/components/studio/lab/TraceRail";
 import { useT } from "@/lib/copy";
+import {
+  formatLatencyMs,
+  formatMoneyMinor,
+  formatSignedMoneyMinor,
+  useLang,
+  usePrefersReducedMotion,
+} from "@/lib/i18n";
+import type { TransferResult } from "@/server/domain/ledger.types";
+import type { LedgerSnapshot } from "@/server/ledger/engine";
+
+const GITHUB_BASE = "https://github.com/AzrielAria/ledgerguard/blob/main";
+
+const INITIAL_HERO_RAIL: RailVisualState = {
+  requestCount: 5,
+  requestStatus: "waiting",
+  lockStatus: "waiting",
+  lockNote: "",
+  replayedCount: 0,
+  ledgerStatus: "waiting",
+  ledgerNote: "",
+  webhookStatus: "waiting",
+  webhookNote: "",
+};
 
 export function LedgerHomeClient() {
   const t = useT();
+  const [lang] = useLang();
+  const reducedMotion = usePrefersReducedMotion();
 
-  const trustItems = [
-    { title: t("trust1T"), body: t("trust1B") },
-    { title: t("trust2T"), body: t("trust2B") },
-    { title: t("trust3T"), body: t("trust3B") },
-  ];
+  const [treasuryMinor, setTreasuryMinor] = useState(12_250_000);
+  const [payoutMinor, setPayoutMinor] = useState(1_945_000);
+  const [deltaApplied, setDeltaApplied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [rail, setRail] = useState<RailVisualState>(INITIAL_HERO_RAIL);
+  const [lastTxId, setLastTxId] = useState<string | null>(null);
+  const [replayedCount, setReplayedCount] = useState<number | null>(null);
 
-  const steps = [
-    { num: "01", title: t("step1T"), body: t("step1B") },
-    { num: "02", title: t("step2T"), body: t("step2B") },
-    { num: "03", title: t("step3T"), body: t("step3B") },
-    { num: "04", title: t("step4T"), body: t("step4B") },
-  ];
+  // Sync live session balances gently after mount
+  useEffect(() => {
+    let active = true;
+    async function syncBalances() {
+      try {
+        const res = await fetch("/api/v1/ledger", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = (await res.json()) as { data?: LedgerSnapshot };
+        if (!active || !json.data) return;
+        const treasury = json.data.accounts.find(
+          (a) => a.id === "acct-treasury-1000"
+        );
+        const payout = json.data.accounts.find(
+          (a) => a.id === "acct-payout-3000"
+        );
+        if (treasury) setTreasuryMinor(treasury.balanceMinor);
+        if (payout) setPayoutMinor(payout.balanceMinor);
+      } catch {
+        // fallback defaults remain displayed
+      }
+    }
+    void syncBalances();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const notes = [
-    { title: t("tech1T"), body: t("tech1B") },
-    { title: t("tech2T"), body: t("tech2B") },
-    { title: t("tech3T"), body: t("tech3B") },
-    { title: t("tech4T"), body: t("tech4B") },
-    { title: t("tech5T"), body: t("tech5B") },
+  const handleHeroBurst = useCallback(async () => {
+    setBusy(true);
+    setDeltaApplied(false);
+    setReplayedCount(null);
+    setLastTxId(null);
+
+    const sharedKey = `idem_hero5x_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+
+    setRail({
+      requestCount: 5,
+      requestStatus: "running",
+      lockStatus: "waiting",
+      lockNote: "",
+      replayedCount: 0,
+      ledgerStatus: "waiting",
+      ledgerNote: "",
+      webhookStatus: "waiting",
+      webhookNote: "",
+    });
+
+    try {
+      const payload = {
+        sourceAccountId: "acct-treasury-1000",
+        destinationAccountId: "acct-payout-3000",
+        amountMinor: 15_000,
+        description: "Landing Hero 5x Duplicate Test",
+        webhookMode: "healthy" as const,
+      };
+
+      const responses = await Promise.all(
+        Array.from({ length: 5 }).map(() =>
+          fetch("/api/v1/transfers", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Idempotency-Key": sharedKey,
+            },
+            body: JSON.stringify(payload),
+          }).then(async (res) => ({
+            status: res.status,
+            idemStatus: res.headers.get("Idempotency-Status") ?? "unknown",
+            body: (await res.json()) as { data?: TransferResult },
+          }))
+        )
+      );
+
+      const primary = responses.find((r) => r.body.data)?.body.data;
+      if (!primary) return;
+
+      const created = responses.filter(
+        (r) => r.idemStatus === "created"
+      ).length;
+      const replayed = Math.max(0, responses.length - created);
+      const lastAttempt =
+        primary.webhookEvent.attempts[primary.webhookEvent.attempts.length - 1];
+
+      if (!reducedMotion) {
+        setRail((prev) => ({
+          ...prev,
+          requestStatus: "success",
+          lockStatus: "running",
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 220));
+        setRail((prev) => ({
+          ...prev,
+          lockStatus: "success",
+          lockNote: t("railLockReplayed", { n: replayed }),
+          replayedCount: replayed,
+          ledgerStatus: "running",
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 220));
+      }
+
+      setRail({
+        requestCount: 5,
+        requestStatus: "success",
+        lockStatus: "success",
+        lockNote: t("railLockReplayed", { n: replayed }),
+        lockNoteSpec: { key: "railLockReplayed", vars: { n: replayed } },
+        replayedCount: replayed,
+        ledgerStatus: "success",
+        ledgerNote: t("railLedgerDelta", {
+          debit: formatMoneyMinor(-15_000, lang),
+          credit: `+${formatMoneyMinor(15_000, lang)}`,
+        }),
+        ledgerNoteSpec: { key: "railLedgerDelta", amountMinor: 15_000 },
+        webhookStatus: "success",
+        webhookNote: t("railWebhookDelivered", {
+          ms: formatLatencyMs(lastAttempt?.latencyMs ?? 0, lang),
+        }),
+        webhookNoteSpec: {
+          key: "railWebhookDelivered",
+          latencyMs: lastAttempt?.latencyMs ?? 0,
+        },
+      });
+
+      // Refresh exact live balances from session ledger
+      const snapRes = await fetch("/api/v1/ledger", { cache: "no-store" });
+      if (snapRes.ok) {
+        const snapJson = (await snapRes.json()) as { data?: LedgerSnapshot };
+        const treasury = snapJson.data?.accounts.find(
+          (a) => a.id === "acct-treasury-1000"
+        );
+        const payout = snapJson.data?.accounts.find(
+          (a) => a.id === "acct-payout-3000"
+        );
+        if (treasury) setTreasuryMinor(treasury.balanceMinor);
+        if (payout) setPayoutMinor(payout.balanceMinor);
+      }
+
+      setDeltaApplied(true);
+      setReplayedCount(replayed);
+      setLastTxId(primary.transaction.id);
+    } finally {
+      setBusy(false);
+    }
+  }, [lang, reducedMotion, t]);
+
+  const guarantees = [
+    {
+      num: "01",
+      title: t("g1Title"),
+      body: t("g1Body"),
+      href: `${GITHUB_BASE}/supabase/migrations/20261222000001_ledgerguard_schema.sql`,
+      linkLabel: t("g1LinkLabel"),
+      fileTag: "supabase/migrations/20261222000001_ledgerguard_schema.sql",
+    },
+    {
+      num: "02",
+      title: t("g2Title"),
+      body: t("g2Body"),
+      href: `${GITHUB_BASE}/src/server/__tests__/ledger.service.test.ts`,
+      linkLabel: t("g2LinkLabel"),
+      fileTag: "src/server/__tests__/ledger.service.test.ts",
+    },
+    {
+      num: "03",
+      title: t("g3Title"),
+      body: t("g3Body"),
+      href: `${GITHUB_BASE}/src/server/webhooks/hmac.ts`,
+      linkLabel: t("g3LinkLabel"),
+      fileTag: "src/server/webhooks/hmac.ts",
+    },
   ];
 
   return (
-    <div className="min-h-screen bg-vault text-ink">
-      {/* Simple, calm header */}
-      <header className="sticky top-0 z-30 border-b fintech-border bg-panel/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8">
+    <div className="min-h-screen bg-ground text-ink">
+      {/* Calm Light-First Header */}
+      <header className="sticky top-0 z-30 border-b lg-border bg-surface/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             href="/"
             className="touch-target inline-flex items-center gap-2 text-base font-semibold tracking-tight text-ink"
           >
             <span
-              className="h-2.5 w-2.5 rounded-full bg-signal"
+              className="h-2.5 w-2.5 rounded-full bg-primary"
               aria-hidden="true"
             />
             <span>{t("brand")}</span>
@@ -47,30 +241,24 @@ export function LedgerHomeClient() {
 
           <nav
             aria-label="Primary navigation"
-            className="flex items-center gap-2 sm:gap-4"
+            className="flex items-center gap-2 sm:gap-3"
           >
             <a
-              href="#overview"
-              className="touch-target hidden items-center px-2 text-sm text-ink-muted hover:text-ink md:inline-flex"
+              href="#guarantees"
+              className="touch-target hidden items-center px-2 text-sm text-muted hover:text-ink md:inline-flex"
             >
-              {t("navOverview")}
+              {t("navGuarantees")}
             </a>
-            <a
-              href="#reliability"
-              className="touch-target hidden items-center px-2 text-sm text-ink-muted hover:text-ink md:inline-flex"
-            >
-              {t("navReliability")}
-            </a>
-            <a
-              href="/api/v1/ledger"
-              className="touch-target hidden items-center px-2 text-sm text-ink-muted hover:text-ink sm:inline-flex"
+            <Link
+              href="/studio/api"
+              className="touch-target hidden items-center px-2 text-sm text-muted hover:text-ink sm:inline-flex"
             >
               {t("navApi")}
-            </a>
+            </Link>
             <LanguageToggle />
             <Link
               href="/studio"
-              className="fintech-cta touch-target inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-signal px-3 text-xs font-medium text-white hover:bg-signal-hover sm:px-4 sm:text-sm"
+              className="lg-transition touch-target inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded bg-primary px-3.5 text-xs font-medium text-on-primary hover:bg-primary-hover sm:text-sm"
             >
               <span>{t("openSandbox")}</span>
             </Link>
@@ -79,302 +267,233 @@ export function LedgerHomeClient() {
       </header>
 
       <main>
-        {/* Two-column Hero: plain value proposition + real product receipt preview */}
-        <section
-          id="overview"
-          className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-8 sm:pb-24 sm:pt-20"
-        >
-          <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-6">
-              <p className="fintech-kicker mb-3">{t("heroKicker")}</p>
-              <h1 className="text-3xl font-semibold leading-[1.12] tracking-[-0.025em] text-ink sm:text-5xl">
+        {/* Hero with Live Interactive 5x Converging Mini-Demo (plan §5.9) */}
+        <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pb-20 sm:pt-14">
+          <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
+            {/* Left: Direct copy + primary navigation */}
+            <div className="lg:col-span-5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>{t("heroKicker")}</span>
+              </p>
+              <h1 className="mt-3 text-[28px] font-semibold leading-[1.16] tracking-[-0.02em] text-ink sm:text-4xl">
                 {t("heroTitle")}
               </h1>
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-muted">
+              <p className="mt-4 text-base leading-relaxed text-muted">
                 {t("heroBody")}
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
                   href="/studio"
-                  className="fintech-cta touch-target inline-flex items-center gap-2 rounded-md bg-signal px-5 py-3 text-sm font-medium text-white hover:bg-signal-hover"
+                  className="lg-transition touch-target inline-flex items-center gap-2 rounded bg-primary px-5 text-sm font-medium text-on-primary hover:bg-primary-hover"
                 >
-                  <span>{t("ctaPrimary")}</span>
+                  <span>{t("ctaOpenLab")}</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
-                  href="/api/v1/ledger"
-                  className="fintech-cta touch-target inline-flex items-center gap-1.5 rounded-md border fintech-border bg-panel px-5 py-3 text-sm font-medium text-ink hover:border-signal hover:text-signal"
+                  href="/studio/api"
+                  className="lg-transition touch-target inline-flex items-center gap-1.5 rounded border lg-border bg-surface px-4 text-sm font-medium text-ink hover:border-primary hover:text-primary"
                 >
-                  <span>{t("ctaSecondary")}</span>
+                  <span>{t("ctaOpenApi")}</span>
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
 
-            {/* Real Product UI Preview (Journal Receipt + Webhook Status) */}
-            <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-xl border fintech-border bg-panel">
-                <div className="flex items-center justify-between border-b fintech-border bg-elevated/60 px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-ink">
-                      {t("previewTitle")}
-                    </span>
-                    <span className="font-mono text-xs text-ink-muted">
-                      TX-8F4A2C
-                    </span>
+            {/* Right: Live Interactive 5x Mini-Demo */}
+            <div className="space-y-3 lg:col-span-7">
+              <div className="rounded-lg border lg-border bg-surface p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b lg-border pb-3.5">
+                  <div>
+                    <p className="text-xs font-semibold text-ink">
+                      {t("sandboxBarSession")}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {t("heroDemoCaption")}
+                    </p>
                   </div>
-                  <span className="text-xs text-ink-muted">
-                    {t("sampleData")}
-                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleHeroBurst()}
+                    className="lg-transition touch-target inline-flex items-center gap-2 rounded bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover disabled:opacity-60"
+                  >
+                    {busy ? (
+                      <Loader2
+                        className="h-4 w-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Play className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {busy
+                        ? t("heroDemoRunning")
+                        : deltaApplied
+                          ? t("heroDemoReset")
+                          : t("heroDemoCta")}
+                    </span>
+                  </button>
                 </div>
 
-                <div className="p-5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
-                    <div>
-                      <p className="text-sm font-medium text-ink">
-                        Merchant Batch Settlement #INV-2026-084
-                      </p>
-                      <p className="mt-0.5 font-mono text-xs text-ink-muted">
-                        Idempotency-Key: idem_seed_settlement_084
-                      </p>
+                {/* Live Converging TraceRail */}
+                <div className="mt-4">
+                  <TraceRail
+                    rail={rail}
+                    compact
+                    className="border-0 bg-ground p-3.5"
+                  />
+                </div>
+
+                {/* Live Treasury / Payout Balances (proves 1x charge, never 5x!) */}
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded border lg-border bg-ground px-3.5 py-2.5">
+                    <p className="text-xs text-muted">
+                      Treasury Operating Cash
+                    </p>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="tabular-money text-base font-semibold text-ink">
+                        {formatMoneyMinor(treasuryMinor, lang)}
+                      </span>
+                      {deltaApplied ? (
+                        <span className="tabular-money text-xs font-semibold text-debit">
+                          {formatSignedMoneyMinor(-15_000, lang)}
+                        </span>
+                      ) : null}
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t("statusDelivered")}</span>
-                    </span>
                   </div>
-
-                  {/* Double-entry table using actual UI table structure */}
-                  <div className="overflow-x-auto rounded-lg border fintech-border">
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b fintech-border bg-elevated/60 text-ink-muted">
-                        <tr>
-                          <th className="px-3.5 py-2.5 font-medium">
-                            {t("acctName")}
-                          </th>
-                          <th className="px-3.5 py-2.5 font-medium">
-                            {t("acctType")}
-                          </th>
-                          <th className="px-3.5 py-2.5 text-right font-medium">
-                            {t("acctBalance")}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="tabular-money divide-y divide-line font-mono">
-                        <tr>
-                          <td className="px-3.5 py-2.5 font-sans text-ink">
-                            Treasury Operating Cash
-                          </td>
-                          <td className="px-3.5 py-2.5 text-danger">
-                            {t("debit")}
-                          </td>
-                          <td className="px-3.5 py-2.5 text-right text-danger">
-                            -$2,500.00
-                          </td>
-                        </tr>
-                        <tr>
-                          <td className="px-3.5 py-2.5 font-sans text-ink">
-                            Merchant Escrow Pool
-                          </td>
-                          <td className="px-3.5 py-2.5 text-emerald">
-                            {t("credit")}
-                          </td>
-                          <td className="px-3.5 py-2.5 text-right text-emerald">
-                            +$2,500.00
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t fintech-border pt-3 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-emerald">
-                      <span className="h-2 w-2 rounded-full bg-emerald" />
-                      <span>{t("previewBalanced")}</span>
-                    </span>
-                    <span className="font-mono text-[11px] text-ink-muted">
-                      HMAC-SHA256 · HTTP 200
-                    </span>
+                  <div className="rounded border lg-border bg-ground px-3.5 py-2.5">
+                    <p className="text-xs text-muted">Vendor Payout Vault</p>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="tabular-money text-base font-semibold text-ink">
+                        {formatMoneyMinor(payoutMinor, lang)}
+                      </span>
+                      {deltaApplied ? (
+                        <span className="tabular-money text-xs font-semibold text-credit">
+                          {formatSignedMoneyMinor(15_000, lang)}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <p className="mt-2.5 text-xs text-ink-muted">{t("previewNote")}</p>
-            </div>
-          </div>
 
-          {/* Verifiable Trust Strip (no invented uptime/volume numbers) */}
-          <div className="mt-16 grid gap-6 border-t fintech-border pt-10 md:grid-cols-3">
-            {trustItems.map((item) => (
-              <div key={item.title} className="space-y-1.5">
-                <h2 className="text-sm font-semibold text-ink">{item.title}</h2>
-                <p className="text-sm leading-relaxed text-ink-muted">
-                  {item.body}
-                </p>
+                {/* Outcome & direct link to Transaction Trace */}
+                <div
+                  aria-live="polite"
+                  className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t lg-border pt-3 text-xs"
+                >
+                  {replayedCount !== null ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-credit">
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {t("heroDemoResult", { replayed: replayedCount })}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-muted">
+                      {t("heroDemoBeforeClick")}
+                    </span>
+                  )}
+
+                  {lastTxId ? (
+                    <Link
+                      href={`/studio/transactions/${lastTxId}`}
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      <span>{t("heroDemoInspect")}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  ) : null}
+                </div>
               </div>
-            ))}
+            </div>
           </div>
         </section>
 
-        {/* How a transfer holds up: 4-step horizontal timeline (not 4 equal cards) */}
+        {/* Three Verifiable Guarantees linked directly to source/tests on GitHub */}
         <section
-          id="reliability"
-          className="border-t fintech-border bg-panel py-16 sm:py-20"
+          id="guarantees"
+          className="border-t lg-border bg-surface py-14 sm:py-16"
         >
-          <div className="mx-auto max-w-6xl px-4 sm:px-8">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
-              <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-                {t("flowTitle")}
+              <h2 className="text-xl font-semibold text-ink sm:text-[28px]">
+                {t("guaranteesHeading")}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
-                {t("flowIntro")}
+              <p className="mt-1.5 text-sm leading-relaxed text-muted sm:text-base">
+                {t("guaranteesSub")}
               </p>
             </div>
 
-            <ol className="mt-10 grid gap-8 md:grid-cols-4">
-              {steps.map((step) => (
-                <li
-                  key={step.num}
-                  className="border-t-2 border-signal/35 pt-4"
+            <div className="mt-8 grid gap-6 md:grid-cols-3">
+              {guarantees.map((item) => (
+                <article
+                  key={item.num}
+                  className="flex flex-col justify-between border-t-2 border-primary pt-4"
                 >
-                  <span className="font-mono text-xs font-medium text-signal">
-                    {step.num}
-                  </span>
-                  <h3 className="mt-2 text-base font-semibold text-ink">
-                    {step.title}
-                  </h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
-                    {step.body}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* Failure scenarios: 1 featured focus + 2 alternatives (asymmetric hierarchy) */}
-        <section className="border-t fintech-border bg-vault py-16 sm:py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-8">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div className="max-w-xl">
-                <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-                  {t("scenTitle")}
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
-                  {t("scenIntro")}
-                </p>
-              </div>
-              <Link
-                href="/studio"
-                className="fintech-cta touch-target inline-flex items-center gap-1.5 text-sm font-medium text-signal hover:underline"
-              >
-                <span>{t("scenCta")}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </div>
-
-            <div className="mt-8 grid gap-6 lg:grid-cols-12">
-              {/* Primary focus scenario */}
-              <article className="flex flex-col justify-between rounded-xl border border-signal/30 bg-panel p-6 sm:p-8 lg:col-span-7">
-                <div>
-                  <span className="text-xs font-semibold text-signal">
-                    {t("sc1Tag")}
-                  </span>
-                  <h3 className="mt-2 text-xl font-semibold text-ink sm:text-2xl">
-                    {t("sc1T")}
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-ink-muted sm:text-base">
-                    {t("sc1B")}
-                  </p>
-                </div>
-                <div className="mt-6 pt-4 border-t fintech-border">
-                  <Link
-                    href="/studio"
-                    className="fintech-cta touch-target inline-flex items-center gap-2 rounded-md bg-signal px-4 py-2.5 text-sm font-medium text-white hover:bg-signal-hover"
-                  >
-                    <span>{t("ctaPrimary")}</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </div>
-              </article>
-
-              {/* Two secondary scenarios */}
-              <div className="flex flex-col gap-6 lg:col-span-5">
-                <article className="flex-1 rounded-xl border fintech-border bg-panel p-6">
-                  <h3 className="text-base font-semibold text-ink">
-                    {t("sc2T")}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                    {t("sc2B")}
-                  </p>
-                </article>
-                <article className="flex-1 rounded-xl border fintech-border bg-panel p-6">
-                  <h3 className="text-base font-semibold text-ink">
-                    {t("sc3T")}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                    {t("sc3B")}
-                  </p>
-                </article>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Expandable Engineering Notes (keeps deep jargon out of the hero) */}
-        <section className="border-t fintech-border bg-panel py-14 sm:py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-8">
-            <details className="group rounded-xl border fintech-border bg-vault/60 p-6">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-lg font-semibold text-ink">
-                    {t("techTitle")}
-                  </h2>
-                  <p className="mt-1 text-sm text-ink-muted">
-                    {t("techIntro")}
-                  </p>
-                </div>
-                <ChevronDown
-                  className="h-5 w-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-
-              <dl className="mt-6 grid gap-5 border-t fintech-border pt-6 md:grid-cols-2">
-                {notes.map((note) => (
-                  <div key={note.title}>
-                    <dt className="font-mono text-xs font-semibold text-ink">
-                      {note.title}
-                    </dt>
-                    <dd className="mt-1 text-sm leading-relaxed text-ink-muted">
-                      {note.body}
-                    </dd>
+                  <div>
+                    <span className="font-mono text-xs font-semibold text-primary">
+                      {item.num}
+                    </span>
+                    <h3 className="mt-2 text-base font-semibold text-ink">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                      {item.body}
+                    </p>
                   </div>
-                ))}
-              </dl>
-            </details>
+                  <div className="mt-4 pt-3">
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="lg-transition inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    >
+                      <span>{item.linkLabel}</span>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                    </a>
+                    <p className="mt-0.5 truncate font-mono text-xs text-muted">
+                      {item.fileTag}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t fintech-border bg-vault py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-8">
+      <footer className="border-t lg-border bg-ground py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-muted sm:flex-row sm:items-center sm:px-6">
           <p>
-            <strong className="font-medium text-ink">{t("brand")}</strong> ·{" "}
+            <strong className="font-semibold text-ink">{t("brand")}</strong> ·{" "}
             {t("footerNote")}
           </p>
           <div className="flex flex-wrap items-center gap-5">
-            <Link href="/studio" className="hover:text-signal">
-              {t("footerStudio")}
+            <Link href="/studio" className="hover:text-primary">
+              {t("navLab")}
             </Link>
-            <Link href="/api/v1/ledger" className="hover:text-signal">
-              {t("footerApi")}
+            <Link href="/studio/transactions" className="hover:text-primary">
+              {t("navTransactions")}
             </Link>
+            <Link href="/studio/api" className="hover:text-primary">
+              {t("navApi")}
+            </Link>
+            <a href="/api/v1/health" className="hover:text-primary">
+              {t("footerApiHealth")}
+            </a>
             <a
               href="https://github.com/AzrielAria/ledgerguard"
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-signal"
+              className="hover:text-primary"
             >
               {t("footerRepo")}
             </a>

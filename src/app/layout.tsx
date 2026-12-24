@@ -1,30 +1,32 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const ibmPlexSans = IBM_Plex_Sans({
+  variable: "--font-ibm-plex-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: "--font-ibm-plex-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "LedgerGuard — Payment flows you can trust under pressure",
+    default: "LedgerGuard — Payment Reliability & Observability Studio",
     template: "%s · LedgerGuard",
   },
   description:
-    "A payment ledger sandbox that keeps balances consistent, prevents duplicate transfers, and recovers from webhook failures. Try it with demo data.",
+    "Interactive payment reliability sandbox with double-entry accounting, race-safe Idempotency-Key coalescing, Transaction Trace Explorer, and HMAC-SHA256 webhook verification.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F5F7F6",
+  themeColor: "#EEF2F0",
   width: "device-width",
   initialScale: 1,
 };
@@ -37,9 +39,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${jetbrainsMono.variable} h-full`}
+      className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full`}
     >
-      <body className="min-h-full flex flex-col bg-vault text-ink font-sans antialiased">
+      <body className="min-h-full flex flex-col bg-ground text-ink font-sans antialiased">
         {children}
       </body>
     </html>

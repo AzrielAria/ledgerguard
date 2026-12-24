@@ -1,6 +1,10 @@
 # LEDGERGUARD — Idempotent Payment Ledger & Webhook Reliability Studio
 
-**LEDGERGUARD** is a fintech-grade fullstack payment infrastructure studio engineered with **Next.js 16 (App Router)**, **TypeScript**, **PostgreSQL ACID RPCs**, and an **Interactive Chaos Simulator** so recruiters and engineers can stress-test concurrency, idempotency, HMAC cryptography, and Dead-Letter Queue recovery live in the browser.
+![LedgerGuard Live UI Preview](public/images/preview-home.png)
+
+**Live Sandbox:** https://ledgerguard-iota.vercel.app
+
+**LEDGERGUARD** is a fintech-grade fullstack payment infrastructure studio engineered with **Next.js 16 (App Router)**, **TypeScript**, **PostgreSQL ACID RPCs**, and an **Interactive Reliability Sandbox** (with bilingual `ID | EN` UI) so recruiters and engineers can stress-test concurrency, idempotency, HMAC cryptography, and Dead-Letter Queue recovery live in the browser.
 
 ---
 

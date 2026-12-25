@@ -131,7 +131,7 @@ export function TraceRail({ rail, compact = false, className }: TraceRailProps) 
               <div
                 key={n}
                 className={cn(
-                  "lg-transition flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded border px-2 font-mono text-xs",
+                  "lg-transition flex h-6 shrink-0 items-center justify-center whitespace-nowrap rounded border px-2 font-mono text-xs",
                   rail.requestStatus === "success"
                     ? "border-credit/40 bg-credit-soft text-credit"
                     : rail.requestStatus === "running"
@@ -139,7 +139,6 @@ export function TraceRail({ rail, compact = false, className }: TraceRailProps) 
                       : "lg-border bg-ground text-muted"
                 )}
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-current" />
                 <span>{t("railReqLabel", { n })}</span>
               </div>
             ))}

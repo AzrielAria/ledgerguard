@@ -100,12 +100,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 items-center gap-6">
             <Link
               href="/"
-              className="touch-target inline-flex shrink-0 items-center gap-2 text-base font-semibold tracking-tight text-ink"
+              className="touch-target inline-flex shrink-0 items-center text-base font-semibold tracking-tight text-ink"
             >
-              <span
-                className="h-2.5 w-2.5 rounded-full bg-primary"
-                aria-hidden="true"
-              />
               <span>{t("brand")}</span>
             </Link>
 

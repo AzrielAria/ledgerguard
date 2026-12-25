@@ -234,12 +234,8 @@ export function LedgerHomeClient() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link
             href="/"
-            className="touch-target inline-flex items-center gap-2 text-base font-semibold tracking-tight text-ink"
+            className="touch-target inline-flex items-center text-base font-semibold tracking-tight text-ink"
           >
-            <span
-              className="h-2.5 w-2.5 rounded-full bg-primary"
-              aria-hidden="true"
-            />
             <span>{t("brand")}</span>
           </Link>
 
@@ -465,11 +461,8 @@ export function LedgerHomeClient() {
             {/* Asymmetric Bento Row 1: Framed Studio Preview (7) + Bespoke Artwork (5) */}
             <div className="mt-8 grid gap-6 lg:grid-cols-12">
               <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border lg-border bg-ground lg:col-span-7">
-                <div className="flex items-center gap-1.5 border-b lg-border bg-surface px-4 py-2.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-debit/50" aria-hidden="true" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-warn/50" aria-hidden="true" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-credit/50" aria-hidden="true" />
-                  <span className="ml-2 font-mono text-[11px] text-muted">
+                <div className="flex items-center justify-between border-b lg-border bg-surface px-4 py-2">
+                  <span className="font-mono text-[11px] font-medium text-muted">
                     ledgerguard / studio
                   </span>
                 </div>

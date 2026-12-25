@@ -4,10 +4,14 @@ import {
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
+  GitBranch,
   Loader2,
   Play,
   ShieldCheck,
+  Terminal,
+  Webhook,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { LanguageToggle } from "@/components/common/language-toggle";
@@ -271,7 +275,7 @@ export function LedgerHomeClient() {
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pb-20 sm:pt-14">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
             {/* Left: Direct copy + primary navigation */}
-            <div className="lg:col-span-5">
+            <div className="min-w-0 lg:col-span-5">
               <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 <span>{t("heroKicker")}</span>
@@ -302,7 +306,7 @@ export function LedgerHomeClient() {
             </div>
 
             {/* Right: Live Interactive 5x Mini-Demo */}
-            <div className="space-y-3 lg:col-span-7">
+            <div className="min-w-0 space-y-3 lg:col-span-7">
               <div className="rounded-lg border lg-border bg-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b lg-border pb-3.5">
                   <div>
@@ -414,10 +418,164 @@ export function LedgerHomeClient() {
           </div>
         </section>
 
+        {/* Mobbin Bento Product Showcase: Real Console Screenshot + Architectural Artwork + 3 Workspace Cards */}
+        <section
+          aria-labelledby="showcase-heading"
+          className="border-t lg-border bg-surface py-14 sm:py-16"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                {t("showcaseKicker")}
+              </p>
+              <h2
+                id="showcase-heading"
+                className="mt-2 text-xl font-semibold text-ink sm:text-[28px]"
+              >
+                {t("showcaseTitle")}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
+                {t("showcaseSub")}
+              </p>
+            </div>
+
+            {/* Asymmetric Bento Row 1: Framed Studio Preview (7) + Bespoke Artwork (5) */}
+            <div className="mt-8 grid gap-6 lg:grid-cols-12">
+              <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border lg-border bg-ground lg:col-span-7">
+                <div className="flex items-center gap-1.5 border-b lg-border bg-surface px-4 py-2.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-debit/50" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-warn/50" aria-hidden="true" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-credit/50" aria-hidden="true" />
+                  <span className="ml-2 font-mono text-[11px] text-muted">
+                    ledgerguard / studio
+                  </span>
+                </div>
+                <div className="relative aspect-[16/10] w-full overflow-hidden border-b lg-border bg-surface">
+                  <Image
+                    src="/images/preview-home.png"
+                    alt="LedgerGuard interactive reliability lab with converging transaction rail"
+                    width={1366}
+                    height={800}
+                    sizes="(max-width: 1024px) 100vw, 58vw"
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col justify-between gap-4 p-6">
+                  <div>
+                    <h3 className="text-base font-semibold text-ink">
+                      {t("showcaseStudioTitle")}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                      {t("showcaseStudioBody")}
+                    </p>
+                  </div>
+                  <div>
+                    <Link
+                      href="/studio"
+                      className="lg-transition touch-target inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                    >
+                      <span>{t("showcaseStudioCta")}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              </article>
+
+              <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border lg-border bg-ground lg:col-span-5">
+                <div className="relative aspect-[16/10] w-full overflow-hidden border-b lg-border bg-surface">
+                  <Image
+                    src="/images/ledger-editorial-art.jpg"
+                    alt="Architectural balanced ceramic and forest green blocks symbolizing double-entry zero-sum accounting"
+                    width={1408}
+                    height={792}
+                    sizes="(max-width: 1024px) 100vw, 40vw"
+                    className="h-full w-full object-cover object-center"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col justify-between gap-4 p-6">
+                  <div>
+                    <h3 className="text-base font-semibold text-ink">
+                      {t("showcaseArtTitle")}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                      {t("showcaseArtBody")}
+                    </p>
+                  </div>
+                  <div>
+                    <Link
+                      href="/studio/transactions"
+                      className="lg-transition touch-target inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                    >
+                      <span>{t("showcaseArtCta")}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            {/* Bento Row 2: 3 Scannable Workspace Cards (Mobbin max 3-4 data points per card) */}
+            <div className="mt-6 grid gap-6 md:grid-cols-3">
+              {[
+                {
+                  icon: GitBranch,
+                  title: t("bentoTraceTitle"),
+                  body: t("bentoTraceBody"),
+                  cta: t("bentoTraceCta"),
+                  href: "/studio/transactions",
+                },
+                {
+                  icon: Webhook,
+                  title: t("bentoHookTitle"),
+                  body: t("bentoHookBody"),
+                  cta: t("bentoHookCta"),
+                  href: "/studio/webhooks",
+                },
+                {
+                  icon: Terminal,
+                  title: t("bentoApiTitle"),
+                  body: t("bentoApiBody"),
+                  cta: t("bentoApiCta"),
+                  href: "/studio/api",
+                },
+              ].map((card) => {
+                const Icon = card.icon;
+                return (
+                  <article
+                    key={card.href}
+                    className="flex min-w-0 flex-col justify-between rounded-lg border lg-border bg-ground p-6"
+                  >
+                    <div>
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-md border lg-border bg-surface text-primary">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <h3 className="mt-4 text-base font-semibold text-ink">
+                        {card.title}
+                      </h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-muted">
+                        {card.body}
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-2">
+                      <Link
+                        href={card.href}
+                        className="lg-transition touch-target inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>{card.cta}</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         {/* Three Verifiable Guarantees linked directly to source/tests on GitHub */}
         <section
           id="guarantees"
-          className="border-t lg-border bg-surface py-14 sm:py-16"
+          className="border-t lg-border bg-ground py-14 sm:py-16"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
@@ -433,7 +591,7 @@ export function LedgerHomeClient() {
               {guarantees.map((item) => (
                 <article
                   key={item.num}
-                  className="flex flex-col justify-between border-t-2 border-primary pt-4"
+                  className="flex min-w-0 flex-col justify-between border-t-2 border-primary pt-4"
                 >
                   <div>
                     <span className="font-mono text-xs font-semibold text-primary">

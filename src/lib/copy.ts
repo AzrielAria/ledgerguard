@@ -75,6 +75,32 @@ const en = {
   footerApiHealth: "Health JSON",
   footerRepo: "Source code",
 
+  // Mobbin Bento Showcase (Landing)
+  showcaseKicker: "Inside the operations console",
+  showcaseTitle: "Designed for visibility under pressure",
+  showcaseSub:
+    "Four focused workspaces keep request tracing, ledger invariants, webhook recovery, and API testing one click apart.",
+  showcaseStudioTitle: "Interactive Reliability Lab",
+  showcaseStudioBody:
+    "Run duplicate bursts, partner 500 outages, and payload mutations while watching live balances and queues react in real time.",
+  showcaseStudioCta: "Open Lab",
+  showcaseArtTitle: "Zero-drift double-entry balance",
+  showcaseArtBody:
+    "Every transfer pairs matching debit and credit rows in integer cents so the ledger sum always stays Δ0.",
+  showcaseArtCta: "Inspect traces",
+  bentoTraceTitle: "Transaction Trace Explorer",
+  bentoTraceBody:
+    "Inspect every commit and replayed duplicate on one timeline with persistent session URLs.",
+  bentoTraceCta: "Open Transactions",
+  bentoHookTitle: "Webhook Inspector & DLQ",
+  bentoHookBody:
+    "Examine t=/v1= signatures, test 1-character tampering, and replay failed deliveries safely.",
+  bentoHookCta: "Open Webhooks",
+  bentoApiTitle: "API Playground & cURL",
+  bentoApiBody:
+    "Fire 409 overdraft or 422 mismatch presets and copy working terminal cURL commands.",
+  bentoApiCta: "Open API Playground",
+
   // Plan §5.8 exact microcopy
   microDuplicate:
     "This request was already processed. Balances did not change twice.",
@@ -422,6 +448,32 @@ const id: CopyShape = {
     "Sandbox terisolasi per sesi yang mencerminkan migrasi PostgreSQL ACID secara langsung.",
   footerApiHealth: "JSON Health",
   footerRepo: "Kode sumber",
+
+  // Mobbin Bento Showcase (Landing ID)
+  showcaseKicker: "Di dalam konsol operasional",
+  showcaseTitle: "Dirancang agar tetap jelas saat tertekan",
+  showcaseSub:
+    "Empat ruang kerja terpisah menjaga penelusuran request, pembukuan, pemulihan webhook, dan uji API tetap rapi dan mudah dijangkau.",
+  showcaseStudioTitle: "Lab Keandalan Interaktif",
+  showcaseStudioBody:
+    "Jalankan serangan klik ganda, gangguan webhook 500, dan mutasi payload sambil memantau saldo serta antrean secara langsung.",
+  showcaseStudioCta: "Buka Lab",
+  showcaseArtTitle: "Keseimbangan double-entry tanpa selisih",
+  showcaseArtBody:
+    "Setiap transfer mencatat baris debit dan kredit dalam satuan bulat sehingga total buku besar selalu Δ0.",
+  showcaseArtCta: "Lihat jejak transaksi",
+  bentoTraceTitle: "Transaction Trace Explorer",
+  bentoTraceBody:
+    "Telusuri setiap commit dan permintaan duplikat pada satu lini masa dengan URL sesi yang persisten.",
+  bentoTraceCta: "Buka Transaksi",
+  bentoHookTitle: "Inspektor Webhook & DLQ",
+  bentoHookBody:
+    "Periksa anatomi tanda tangan t=/v1=, uji ubah 1 karakter, dan kirim ulang event yang gagal.",
+  bentoHookCta: "Buka Webhook",
+  bentoApiTitle: "API Playground & cURL",
+  bentoApiBody:
+    "Jalankan preset error 409 atau 422 dan salin perintah cURL yang siap dijalankan di terminal.",
+  bentoApiCta: "Buka API Playground",
 
   // Plan §5.8 exact microcopy (ID)
   microDuplicate:

@@ -303,6 +303,29 @@ export function LedgerHomeClient() {
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
+
+              {/* Above-the-fold Bespoke Architectural Visual */}
+              <figure className="mt-7 overflow-hidden rounded-lg border lg-border bg-surface">
+                <div className="relative aspect-[16/9] w-full overflow-hidden">
+                  <Image
+                    src="/images/ledger-editorial-art.jpg"
+                    alt="Architectural balanced ceramic and forest-green blocks symbolizing zero-sum double-entry accounting"
+                    width={1408}
+                    height={792}
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 40vw"
+                    className="h-full w-full object-cover object-center"
+                  />
+                </div>
+                <figcaption className="flex items-center justify-between gap-2 border-t lg-border bg-surface px-3.5 py-2 text-xs text-muted">
+                  <span className="font-medium text-ink">
+                    {t("showcaseArtTitle")}
+                  </span>
+                  <span className="font-mono text-[11px] text-primary">
+                    BIGINT · Δ0
+                  </span>
+                </figcaption>
+              </figure>
             </div>
 
             {/* Right: Live Interactive 5x Mini-Demo */}
@@ -484,8 +507,8 @@ export function LedgerHomeClient() {
               <article className="flex min-w-0 flex-col overflow-hidden rounded-lg border lg-border bg-ground lg:col-span-5">
                 <div className="relative aspect-[16/10] w-full overflow-hidden border-b lg-border bg-surface">
                   <Image
-                    src="/images/ledger-editorial-art.jpg"
-                    alt="Architectural balanced ceramic and forest green blocks symbolizing double-entry zero-sum accounting"
+                    src="/images/ledger-webhook-art.jpg"
+                    alt="Brushed brass cryptographic seal, forest-green relay modules, and ordered ceramic envelope tiles symbolizing HMAC-SHA256 webhooks and DLQ recovery"
                     width={1408}
                     height={792}
                     sizes="(max-width: 1024px) 100vw, 40vw"
@@ -495,18 +518,18 @@ export function LedgerHomeClient() {
                 <div className="flex flex-1 flex-col justify-between gap-4 p-6">
                   <div>
                     <h3 className="text-base font-semibold text-ink">
-                      {t("showcaseArtTitle")}
+                      {t("bentoHookTitle")}
                     </h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                      {t("showcaseArtBody")}
+                      {t("bentoHookBody")}
                     </p>
                   </div>
                   <div>
                     <Link
-                      href="/studio/transactions"
+                      href="/studio/webhooks"
                       className="lg-transition touch-target inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
                     >
-                      <span>{t("showcaseArtCta")}</span>
+                      <span>{t("bentoHookCta")}</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   </div>
